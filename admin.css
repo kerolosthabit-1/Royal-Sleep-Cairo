@@ -72,7 +72,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   margin-bottom: 10px;
   border-bottom: 1px solid rgba(255,255,255,0.1);
 }
-.sidebar-mark { color: var(--gold); flex-shrink: 0; display: flex; }
+.sidebar-mark { color: var(--gold); flex-shrink: 0; display: flex; align-items: center; }
+.sidebar-logo { display: block; width: 72px; height: auto; object-fit: contain; filter: drop-shadow(0 4px 12px rgba(0,0,0,0.25)); }
+.login-logo { display: block; width: 120px; height: auto; object-fit: contain; filter: drop-shadow(0 6px 18px rgba(0,0,0,0.2)); }
 .sidebar-brand-name {
   font-size: 20px;
   font-weight: 700;
