@@ -8,8 +8,8 @@
    3) ضعهم هنا ثم احفظ الملف.
 */
 window.SUPABASE_CONFIG = {
-  url: "https://PUT-YOUR-PROJECT-ID.supabase.co",
-  anonKey: "PUT-YOUR-ANON-KEY-HERE",
+  url: "https://ngshzwbstmdjtcejgmqa.supabase.co",
+  anonKey: "sb_publishable_r0LVpish_W6R-yh5lDZ8pQ_UonTXaru",
   // اسم bucket الصور في Supabase Storage (أنشئه باسم product-images)
   storageBucket: "product-images"
 };
