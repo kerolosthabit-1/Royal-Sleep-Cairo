@@ -1,0 +1,821 @@
+﻿/**
+ * Royal Sleep - Storefront Script
+ * - Renders products from site-data.js
+ * - Cart (localStorage) + checkout
+ * - Inquiry form (WhatsApp, inquiries only)
+ * - UI behaviors (header, nav, reveal, slider)
+ */
+(() => {
+  'use strict';
+
+  const DEFAULT_CONFIG = {
+    brandName: "رويال سليب",
+    phoneDisplay: "01000000000",
+    phoneTel: "01000000000",
+    whatsappInquiry: "201000000000",
+    whatsappDisplay: "01000000000",
+    email: "info@royalsleepmattress.com",
+    address: "مصر",
+    orderEndpoint: "",
+    currency: "ج.م",
+    shippingNote: "شحن مجاني على المراتب",
+    warrantyNote: "ضمان 10 سنوات",
+    heroTitle: "نومٌ يليق بالملوك",
+    heroSubtitle: "في رويال سليب، ننسج الراحة بفخامة. مراتب طبية بخامات مستوردة وتصميم مدروس يمنح جسدك الدعم الذي يستحقه، كل ليلة.",
+    announcementText: "شحن مجاني على جميع المراتب",
+    facebookUrl: "",
+    instagramUrl: "",
+    tiktokUrl: ""
+  };
+  let CONFIG = Object.assign({}, DEFAULT_CONFIG, window.SITE_CONFIG || {});
+  let PRODUCTS = Array.isArray(window.PRODUCTS) ? window.PRODUCTS.slice() : [];
+
+  const $ = (id) => document.getElementById(id);
+  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+  const header = $('header');
+  const menuToggle = $('menuToggle');
+  const mainNav = $('mainNav');
+  const backToTop = $('backToTop');
+  const toastEl = $('toast');
+
+  const money = (n) => {
+    const num = Number(n) || 0;
+    return num.toLocaleString('ar-EG') + ' ' + (CONFIG.currency || 'ج.م');
+  };
+
+  const esc = (s) => String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+  function showToast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    window.clearTimeout(showToast._t);
+    showToast._t = window.setTimeout(() => toastEl.classList.remove('show'), 2400);
+  }
+
+  // -----------------------------
+  // Supabase (optional - online mode)
+  // -----------------------------
+  const sbCfg = window.SUPABASE_CONFIG || {};
+  const supabaseReady = !!(window.supabase && window.supabase.createClient &&
+    sbCfg.url && sbCfg.anonKey &&
+    !String(sbCfg.url).includes('PUT-YOUR') &&
+    !String(sbCfg.anonKey).includes('PUT-YOUR'));
+  const supabase = supabaseReady ? window.supabase.createClient(sbCfg.url, sbCfg.anonKey) : null;
+
+  function normalizeProduct(row) {
+    return {
+      id: row.id,
+      name: row.name || '',
+      category: row.category || 'connected',
+      categoryLabel: row.category_label || row.categoryLabel || '',
+      tagline: row.tagline || '',
+      price: Number(row.price) || 0,
+      oldPrice: row.old_price ? Number(row.old_price) : null,
+      sizes: Array.isArray(row.sizes) ? row.sizes : (typeof row.sizes === 'string' ? row.sizes.split(',').map(s=>s.trim()).filter(Boolean) : []),
+      badge: row.badge || '',
+      image: row.image_url || row.image || '',
+      type: row.type || 'mattress'
+    };
+  }
+
+  async function loadRemoteSettings() {
+    if (!supabase) return;
+    const { data, error } = await supabase.from('site_settings').select('*').eq('id', 1).single();
+    if (error || !data) { console.warn('Settings load skipped:', error?.message); return; }
+    CONFIG = Object.assign({}, CONFIG, {
+      brandName: data.brand_name || CONFIG.brandName,
+      phoneDisplay: data.phone_display || CONFIG.phoneDisplay,
+      phoneTel: data.phone_tel || CONFIG.phoneTel,
+      whatsappInquiry: data.whatsapp_inquiry || CONFIG.whatsappInquiry,
+      whatsappDisplay: data.whatsapp_display || data.phone_display || CONFIG.whatsappDisplay,
+      email: data.email || CONFIG.email,
+      address: data.address || CONFIG.address,
+      currency: data.currency || CONFIG.currency,
+      shippingNote: data.announcement_text || CONFIG.shippingNote,
+      warrantyNote: data.warranty_text || CONFIG.warrantyNote,
+      heroTitle: data.hero_title || CONFIG.heroTitle,
+      heroSubtitle: data.hero_subtitle || CONFIG.heroSubtitle,
+      announcementText: data.announcement_text || CONFIG.announcementText,
+      facebookUrl: data.facebook_url || '',
+      instagramUrl: data.instagram_url || '',
+      tiktokUrl: data.tiktok_url || ''
+    });
+  }
+
+  async function loadRemoteProducts() {
+    if (!supabase) return;
+    const { data, error } = await supabase
+      .from('products')
+      .select('*')
+      .eq('is_active', true)
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: false });
+    if (error) { console.warn('Products load skipped:', error?.message); return; }
+    if (Array.isArray(data)) {
+      PRODUCTS = data.map(normalizeProduct);
+    }
+  }
+
+  // -----------------------------
+  // Hydrate site info from config
+  // -----------------------------
+  function hydrateConfig() {
+    const telHref = 'tel:' + (CONFIG.phoneTel || '').replace(/\s+/g, '');
+    const waDigits = (CONFIG.whatsappInquiry || '').replace(/[^\d]/g, '');
+    const waHref = 'https://wa.me/' + waDigits;
+
+    const setText = (id, val) => { const el = $(id); if (el && val !== undefined && val !== null) el.textContent = val; };
+    const setHref = (id, val) => { const el = $(id); if (el) el.setAttribute('href', val); };
+
+    setText('topbarPhoneText', CONFIG.phoneDisplay);
+    setHref('topbarPhone', telHref);
+
+    setText('contactPhoneText', CONFIG.phoneDisplay);
+    setHref('contactPhoneCard', telHref);
+    const waDisplay = CONFIG.whatsappDisplay || CONFIG.phoneDisplay;
+    setText('contactWhatsappText', waDisplay);
+    setHref('contactWhatsappCard', waHref);
+
+    setText('footerPhone', CONFIG.phoneDisplay);
+    setHref('footerPhone', telHref);
+    setText('footerWhatsapp', waDisplay);
+    setHref('footerWhatsapp', waHref);
+    setText('footerEmail', CONFIG.email);
+    setHref('footerEmail', 'mailto:' + (CONFIG.email || ''));
+
+    const ship = $('cartShippingNote');
+    if (ship) ship.textContent = CONFIG.shippingNote ? (CONFIG.shippingNote + '. يتم تأكيد التفاصيل بعد الطلب.') : 'يتم تأكيد تفاصيل الشحن والدفع بعد استلام الطلب.';
+
+    // Dynamic texts
+    setText('announcementText', CONFIG.announcementText || CONFIG.shippingNote || 'شحن مجاني على جميع المراتب');
+    setText('warrantyText', CONFIG.warrantyNote || 'ضمان 10 سنوات');
+
+    // Hero
+    const heroTitle = (CONFIG.heroTitle || '').trim();
+    if (heroTitle) {
+      const top = $('heroTitleTop');
+      const main = $('heroTitleMain');
+      // If title contains space, split nicely: last word as main
+      const parts = heroTitle.split(/\s+/);
+      if (parts.length > 1 && top && main) {
+        main.textContent = parts.pop();
+        top.textContent = parts.join(' ');
+      } else if (top) {
+        top.textContent = heroTitle;
+        if (main) main.textContent = '';
+      }
+    }
+    const heroSub = $('heroSubtitle');
+    if (heroSub && CONFIG.heroSubtitle) heroSub.textContent = CONFIG.heroSubtitle;
+
+    // Social links (optional)
+    const setSocial = (selector, url) => {
+      $$(selector).forEach(a => {
+        if (url) { a.setAttribute('href', url); a.style.display = ''; }
+        else if (url === '') { /* keep existing if config empty */ }
+      });
+    };
+    if (CONFIG.facebookUrl) setSocial('a[aria-label="فيسبوك"]', CONFIG.facebookUrl);
+    if (CONFIG.instagramUrl) setSocial('a[aria-label="انستجرام"]', CONFIG.instagramUrl);
+    if (CONFIG.tiktokUrl) setSocial('a[aria-label="تيك توك"]', CONFIG.tiktokUrl);
+  }
+
+  // -----------------------------
+  // Header scroll
+  // -----------------------------
+  const onScroll = () => {
+    const scrolled = window.scrollY > 24;
+    header && header.classList.toggle('scrolled', scrolled);
+    if (backToTop) backToTop.classList.toggle('visible', window.scrollY > 700);
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+  onScroll();
+
+  // -----------------------------
+  // Mobile nav
+  // -----------------------------
+  const closeNav = () => {
+    if (!menuToggle || !mainNav) return;
+    menuToggle.classList.remove('active');
+    mainNav.classList.remove('open');
+    menuToggle.setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('nav-open');
+  };
+  const openNav = () => {
+    if (!menuToggle || !mainNav) return;
+    menuToggle.classList.add('active');
+    mainNav.classList.add('open');
+    menuToggle.setAttribute('aria-expanded', 'true');
+    document.body.classList.add('nav-open');
+  };
+  if (menuToggle && mainNav) {
+    menuToggle.addEventListener('click', () => mainNav.classList.contains('open') ? closeNav() : openNav());
+    mainNav.querySelectorAll('a[href^="#"]').forEach((link) => link.addEventListener('click', closeNav));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && mainNav.classList.contains('open')) { closeNav(); menuToggle.focus(); }
+    });
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(() => { if (window.innerWidth > 980) closeNav(); }, 100);
+    });
+  }
+
+  // -----------------------------
+  // Smooth anchor scroll
+  // -----------------------------
+  document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+    anchor.addEventListener('click', function (e) {
+      const targetId = this.getAttribute('href');
+      if (!targetId || targetId === '#') return;
+      const target = document.querySelector(targetId);
+      if (!target) return;
+      e.preventDefault();
+      const headerOffset = header && header.classList.contains('scrolled') ? 84 : 120;
+      const top = target.getBoundingClientRect().top + window.scrollY - headerOffset;
+      window.scrollTo({ top: Math.max(top, 0), behavior: 'smooth' });
+      history.pushState(null, '', targetId);
+    });
+  });
+
+  if (backToTop) backToTop.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+
+  // -----------------------------
+  // Reveal on scroll
+  // -----------------------------
+  function initReveal(root = document) {
+    const revealElements = $$('.reveal:not(.is-visible)', root);
+    if (!('IntersectionObserver' in window)) {
+      revealElements.forEach((el) => el.classList.add('is-visible'));
+      return;
+    }
+    const obs = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          obs.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    revealElements.forEach((el) => obs.observe(el));
+  }
+
+  // -----------------------------
+  // Products rendering
+  // -----------------------------
+  const productsGrid = $('productsGrid');
+
+  function productCardHTML(p) {
+    const badge = p.badge ? `<div class="product-badge ${esc(p.badgeClass || '')}">${esc(p.badge)}</div>` : '';
+    const sizes = Array.isArray(p.sizes) ? p.sizes : [];
+    const sizeOptions = sizes.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    const sizeSelect = sizes.length
+      ? `<label class="product-size">
+           <span class="product-size-label">المقاس</span>
+           <select class="product-size-select" data-size-for="${esc(p.id)}">
+             <option value="">اختر المقاس</option>
+             ${sizeOptions}
+           </select>
+         </label>`
+      : `<div class="product-size product-size-empty"></div>`;
+
+    return `
+      <article class="product-card reveal" data-category="${esc(p.category || 'all')}" data-id="${esc(p.id)}">
+        <div class="product-media">
+          ${badge}
+          <img src="${esc(p.image)}" alt="${esc(p.name)} من ${esc(CONFIG.brandName)}" loading="lazy" decoding="async">
+          <div class="product-hover">
+            <button type="button" class="product-hover-btn quick-add-btn" data-add="${esc(p.id)}">إضافة سريعة للسلة</button>
+          </div>
+        </div>
+        <div class="product-body">
+          <p class="product-category">${esc(p.categoryLabel || '')}</p>
+          <h3 class="product-name">${esc(p.name)}</h3>
+          <p class="product-tagline">${esc(p.tagline || '')}</p>
+          <div class="product-meta">
+            <span class="product-price">يبدأ من <strong>${Number(p.price).toLocaleString('ar-EG')}</strong> ${esc(CONFIG.currency || 'ج.م')}</span>
+            <span class="product-sizes">${sizes.length ? sizes.length + ' مقاسات' : ''}</span>
+          </div>
+          <div class="product-actions">
+            ${sizeSelect}
+            <button type="button" class="btn btn-primary product-add" data-add="${esc(p.id)}">
+              <span>أضف للسلة</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 8V6a6 6 0 1 1 12 0v2"/><path d="M3 8h18l-1 13H4L3 8z"/></svg>
+            </button>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  function renderProducts() {
+    if (!productsGrid) return;
+    if (!PRODUCTS.length) {
+      productsGrid.innerHTML = '<p class="empty-products">لا توجد منتجات حالياً. أضف منتجات من ملف site-data.js</p>';
+      return;
+    }
+    productsGrid.innerHTML = PRODUCTS.map(productCardHTML).join('');
+    initReveal(productsGrid);
+    bindProductActions();
+    applyFilter(activeFilter);
+  }
+
+  function cssEscape(v) {
+    if (window.CSS && typeof window.CSS.escape === 'function') return window.CSS.escape(v);
+    return String(v).replace(/[^a-zA-Z0-9_\-]/g, '\\$&');
+  }
+  function getSelectedSize(productId) {
+    const sel = document.querySelector(`[data-size-for="${cssEscape(productId)}"]`);
+    return sel ? sel.value : '';
+  }
+
+  function bindProductActions() {
+    $$('.product-add, .quick-add-btn', productsGrid).forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const id = btn.getAttribute('data-add');
+        const product = PRODUCTS.find((p) => p.id === id);
+        if (!product) return;
+        let size = getSelectedSize(id);
+        if (Array.isArray(product.sizes) && product.sizes.length && !size) {
+          // default to first size but nudge user
+          const sel = document.querySelector(`[data-size-for="${CSS.escape(id)}"]`);
+          if (sel) {
+            sel.focus();
+            sel.classList.add('field-error');
+            setTimeout(() => sel.classList.remove('field-error'), 800);
+          }
+          showToast('من فضلك اختر المقاس أولاً');
+          return;
+        }
+        addToCart(product, size);
+      });
+    });
+  }
+
+  // -----------------------------
+  // Filters
+  // -----------------------------
+  const filterTabs = $$('.filter-tab');
+  let activeFilter = 'all';
+
+  function applyFilter(filter) {
+    activeFilter = filter;
+    $$('.product-card[data-category]', productsGrid).forEach((card) => {
+      const category = card.getAttribute('data-category');
+      const match = filter === 'all' || category === filter;
+      card.classList.toggle('is-hidden', !match);
+    });
+  }
+
+  filterTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const filter = tab.getAttribute('data-filter') || 'all';
+      filterTabs.forEach((t) => {
+        const isActive = t === tab;
+        t.classList.toggle('active', isActive);
+        t.setAttribute('aria-selected', String(isActive));
+      });
+      applyFilter(filter);
+    });
+  });
+  // -----------------------------
+  // Cart (localStorage)
+  // -----------------------------
+  const CART_KEY = 'royal_sleep_cart_v1';
+  let cart = [];
+
+  function loadCart() {
+    try {
+      const raw = localStorage.getItem(CART_KEY);
+      cart = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(cart)) cart = [];
+    } catch { cart = []; }
+  }
+  function saveCart() {
+    try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* ignore */ }
+  }
+
+  function cartCount() {
+    return cart.reduce((sum, item) => sum + (Number(item.qty) || 0), 0);
+  }
+  function cartTotal() {
+    return cart.reduce((sum, item) => sum + (Number(item.price) || 0) * (Number(item.qty) || 0), 0);
+  }
+
+  function updateCartBadge() {
+    const badge = $('cartCount');
+    if (!badge) return;
+    const count = cartCount();
+    badge.textContent = String(count);
+    badge.classList.toggle('has-items', count > 0);
+  }
+
+  function addToCart(product, size) {
+    const key = product.id + '::' + (size || '');
+    const existing = cart.find((i) => i.key === key);
+    if (existing) {
+      existing.qty += 1;
+    } else {
+      cart.push({
+        key,
+        id: product.id,
+        name: product.name,
+        price: Number(product.price) || 0,
+        size: size || '',
+        image: product.image || '',
+        qty: 1
+      });
+    }
+    saveCart();
+    updateCartBadge();
+    renderCart();
+    openCart();
+    showToast('تمت إضافة المنتج إلى السلة');
+  }
+
+  function setQty(key, delta) {
+    const item = cart.find((i) => i.key === key);
+    if (!item) return;
+    item.qty += delta;
+    if (item.qty <= 0) cart = cart.filter((i) => i.key !== key);
+    saveCart();
+    updateCartBadge();
+    renderCart();
+  }
+
+  function removeItem(key) {
+    cart = cart.filter((i) => i.key !== key);
+    saveCart();
+    updateCartBadge();
+    renderCart();
+  }
+
+  function renderCart() {
+    const wrap = $('cartItems');
+    const totalEl = $('cartTotal');
+    if (!wrap) return;
+
+    if (!cart.length) {
+      wrap.innerHTML = `
+        <div class="cart-empty">
+          <div class="cart-empty-icon" aria-hidden="true">
+            <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><path d="M6 8V6a6 6 0 1 1 12 0v2"/><path d="M3 8h18l-1 13H4L3 8z"/></svg>
+          </div>
+          <p class="cart-empty-title">سلتك فارغة</p>
+          <p class="cart-empty-text">أضف المرتبة المناسبة لك وابدأ طلبك بسهولة.</p>
+          <a href="#mattresses" class="btn btn-outline" id="emptyCartShop">تصفح المراتب</a>
+        </div>`;
+      const emptyShop = $('emptyCartShop');
+      if (emptyShop) emptyShop.addEventListener('click', () => closeCart());
+    } else {
+      wrap.innerHTML = cart.map((item) => `
+        <div class="cart-item">
+          <div class="cart-item-media">
+            ${item.image ? `<img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy">` : ''}
+          </div>
+          <div class="cart-item-body">
+            <div class="cart-item-top">
+              <div>
+                <p class="cart-item-name">${esc(item.name)}</p>
+                ${item.size ? `<p class="cart-item-size">المقاس: ${esc(item.size)}</p>` : ''}
+              </div>
+              <button class="cart-item-remove" data-remove="${esc(item.key)}" aria-label="حذف ${esc(item.name)}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 6l12 12M18 6 6 18"/></svg>
+              </button>
+            </div>
+            <div class="cart-item-bottom">
+              <div class="qty-control">
+                <button class="qty-btn" data-qty="${esc(item.key)}" data-delta="-1" aria-label="تقليل الكمية">−</button>
+                <span class="qty-val">${item.qty}</span>
+                <button class="qty-btn" data-qty="${esc(item.key)}" data-delta="1" aria-label="زيادة الكمية">+</button>
+              </div>
+              <span class="cart-item-price">${money(item.price * item.qty)}</span>
+            </div>
+          </div>
+        </div>`).join('');
+
+      $$('.qty-btn', wrap).forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-qty');
+          const delta = Number(btn.getAttribute('data-delta'));
+          setQty(key, delta);
+        });
+      });
+      $$('.cart-item-remove', wrap).forEach((btn) => {
+        btn.addEventListener('click', () => removeItem(btn.getAttribute('data-remove')));
+      });
+    }
+
+    if (totalEl) totalEl.textContent = money(cartTotal());
+    syncCheckoutSummary();
+  }
+
+  // -----------------------------
+  // Cart drawer open/close
+  // -----------------------------
+  const cartOverlay = $('cartOverlay');
+  const cartTrigger = $('cartTrigger');
+  const cartClose = $('cartClose');
+  const cartContinue = $('cartContinue');
+
+  function openCart() {
+    if (!cartOverlay) return;
+    cartOverlay.classList.add('open');
+    cartOverlay.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+  }
+  function closeCart() {
+    if (!cartOverlay) return;
+    cartOverlay.classList.remove('open');
+    cartOverlay.setAttribute('aria-hidden', 'true');
+    if (!checkoutOverlay || !checkoutOverlay.classList.contains('open')) {
+      document.body.classList.remove('modal-open');
+    }
+  }
+
+  if (cartTrigger) cartTrigger.addEventListener('click', openCart);
+  if (cartClose) cartClose.addEventListener('click', closeCart);
+  if (cartContinue) cartContinue.addEventListener('click', closeCart);
+  if (cartOverlay) {
+    cartOverlay.addEventListener('click', (e) => {
+      if (e.target === cartOverlay) closeCart();
+    });
+  }
+
+  // -----------------------------
+  // Checkout
+  // -----------------------------
+  const checkoutOverlay = $('checkoutOverlay');
+  const checkoutBtn = $('checkoutBtn');
+  const checkoutClose = $('checkoutClose');
+  const checkoutForm = $('checkoutForm');
+  const checkoutNote = $('checkoutNote');
+
+  function openCheckout() {
+    if (!cart.length) {
+      showToast('أضف منتجًا إلى السلة أولاً');
+      openCart();
+      return;
+    }
+    syncCheckoutSummary();
+    if (checkoutOverlay) {
+      checkoutOverlay.classList.add('open');
+      checkoutOverlay.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('modal-open');
+    }
+    closeCart();
+    // keep modal-open
+    document.body.classList.add('modal-open');
+  }
+  function closeCheckout() {
+    if (!checkoutOverlay) return;
+    checkoutOverlay.classList.remove('open');
+    checkoutOverlay.setAttribute('aria-hidden', 'true');
+    if (!cartOverlay || !cartOverlay.classList.contains('open')) {
+      document.body.classList.remove('modal-open');
+    }
+  }
+
+  function syncCheckoutSummary() {
+    const wrap = $('checkoutSummaryItems');
+    const totalEl = $('checkoutSummaryTotal');
+    if (wrap) {
+      if (!cart.length) {
+        wrap.innerHTML = '<p class="checkout-empty">السلة فارغة.</p>';
+      } else {
+        wrap.innerHTML = cart.map((item) => `
+          <div class="checkout-summary-item">
+            <span class="checkout-summary-name">${esc(item.name)}${item.size ? ` <small>(${esc(item.size)})</small>` : ''} × ${item.qty}</span>
+            <span class="checkout-summary-price">${money(item.price * item.qty)}</span>
+          </div>`).join('');
+      }
+    }
+    if (totalEl) totalEl.textContent = money(cartTotal());
+  }
+
+  if (checkoutBtn) checkoutBtn.addEventListener('click', openCheckout);
+  if (checkoutClose) checkoutClose.addEventListener('click', closeCheckout);
+  if (checkoutOverlay) {
+    checkoutOverlay.addEventListener('click', (e) => {
+      if (e.target === checkoutOverlay) closeCheckout();
+    });
+  }
+
+  function buildOrderMessage(data) {
+    const lines = [];
+    lines.push('طلب جديد من موقع ' + (CONFIG.brandName || 'رويال سليب'));
+    lines.push('--------------------------');
+    lines.push('الاسم: ' + data.fullName);
+    lines.push('الهاتف: ' + data.phone);
+    lines.push('المدينة: ' + data.city);
+    lines.push('العنوان: ' + data.address);
+    if (data.notes) lines.push('ملاحظات: ' + data.notes);
+    lines.push('--------------------------');
+    lines.push('المنتجات:');
+    cart.forEach((item, idx) => {
+      lines.push(`${idx + 1}- ${item.name}${item.size ? ' (مقاس: ' + item.size + ')' : ''} × ${item.qty} = ${money(item.price * item.qty)}`);
+    });
+    lines.push('--------------------------');
+    lines.push('الإجمالي: ' + money(cartTotal()));
+    return lines.join('\n');
+  }
+
+  async function submitOrder(data) {
+    const payload = {
+      customer_name: data.fullName,
+      phone: data.phone,
+      city: data.city,
+      address: data.address,
+      notes: data.notes || '',
+      items: cart.map(item => ({
+        id: item.id,
+        name: item.name,
+        size: item.size || '',
+        price: Number(item.price) || 0,
+        qty: Number(item.qty) || 1,
+        image: item.image || ''
+      })),
+      total: cartTotal(),
+      status: 'new'
+    };
+
+    // 1) Supabase (recommended / online)
+    if (supabase) {
+      const { error } = await supabase.from('orders').insert(payload);
+      if (error) throw error;
+      return { ok: true, via: 'supabase' };
+    }
+
+    // 2) Optional endpoint fallback
+    if (CONFIG.orderEndpoint) {
+      const res = await fetch(CONFIG.orderEndpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({ ...payload, currency: CONFIG.currency || 'ج.م', source: window.location.href, createdAt: new Date().toISOString() })
+      });
+      return { ok: res.ok, via: 'endpoint' };
+    }
+
+    return { ok: false, via: 'none' };
+  }
+
+  if (checkoutForm) {
+    checkoutForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!cart.length) {
+        checkoutNote.textContent = 'السلة فارغة. أضف منتجات أولاً.';
+        checkoutNote.className = 'form-note error';
+        return;
+      }
+      const data = {
+        fullName: (checkoutForm.elements.namedItem('fullName').value || '').trim(),
+        phone: (checkoutForm.elements.namedItem('phone').value || '').trim(),
+        city: (checkoutForm.elements.namedItem('city').value || '').trim(),
+        address: (checkoutForm.elements.namedItem('address').value || '').trim(),
+        notes: (checkoutForm.elements.namedItem('notes').value || '').trim()
+      };
+      if (!data.fullName || !data.phone || !data.city || !data.address) {
+        checkoutNote.textContent = 'من فضلك أكمل جميع البيانات المطلوبة.';
+        checkoutNote.className = 'form-note error';
+        return;
+      }
+      const phoneClean = data.phone.replace(/\s+/g, '');
+      if (!/^[0-9+\-]{8,15}$/.test(phoneClean)) {
+        checkoutNote.textContent = 'من فضلك أدخل رقم هاتف صحيح.';
+        checkoutNote.className = 'form-note error';
+        return;
+      }
+      data.phone = phoneClean;
+
+      const placeBtn = $('placeOrderBtn');
+      if (placeBtn) { placeBtn.disabled = true; placeBtn.classList.add('is-loading'); }
+      checkoutNote.textContent = 'جارٍ إرسال الطلب...';
+      checkoutNote.className = 'form-note';
+
+      try {
+        const result = await submitOrder(data);
+        if (result.ok) {
+          checkoutNote.textContent = 'تم استلام طلبك بنجاح. سنتواصل معك قريبًا لتأكيد التفاصيل.';
+          checkoutNote.className = 'form-note success';
+          cart = [];
+          saveCart();
+          updateCartBadge();
+          renderCart();
+          checkoutForm.reset();
+          showToast('تم استلام طلبك بنجاح');
+        } else {
+          // No backend configured
+          console.warn('Order not sent: configure Supabase in supabase-config.js');
+          checkoutNote.textContent = 'لم يتم إرسال الطلب لأن نظام الاستقبال غير مُفعّل بعد. فعّل Supabase من ملف supabase-config.js (راجع ملف التعليمات).';
+          checkoutNote.className = 'form-note error';
+        }
+      } catch (err) {
+        console.error(err);
+        checkoutNote.textContent = 'حدث خطأ أثناء إرسال الطلب. حاول مرة أخرى أو تواصل معنا هاتفياً.';
+        checkoutNote.className = 'form-note error';
+      } finally {
+        if (placeBtn) { placeBtn.disabled = false; placeBtn.classList.remove('is-loading'); }
+      }
+    });
+  }
+  // -----------------------------
+  // Inquiry form (WhatsApp - inquiries only)
+  // -----------------------------
+  const inquiryForm = $('inquiryForm');
+  const inquiryNote = $('inquiryNote');
+
+  if (inquiryForm) {
+    inquiryForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = (inquiryForm.elements.namedItem('name').value || '').trim();
+      const phone = (inquiryForm.elements.namedItem('phone').value || '').trim();
+      const interest = (inquiryForm.elements.namedItem('interest').value || '').trim();
+
+      if (!name || !phone) {
+        inquiryNote.textContent = 'من فضلك اكتب الاسم ورقم الهاتف حتى نتمكن من التواصل معك.';
+        inquiryNote.className = 'form-note error';
+        return;
+      }
+      const phoneClean = phone.replace(/\s+/g, '');
+      if (!/^[0-9+\-]{8,15}$/.test(phoneClean)) {
+        inquiryNote.textContent = 'من فضلك أدخل رقم هاتف صحيح.';
+        inquiryNote.className = 'form-note error';
+        return;
+      }
+
+      const message =
+        'مرحبًا ' + (CONFIG.brandName || 'رويال سليب') + '،\n' +
+        'لدي استفسار.\n\n' +
+        'الاسم: ' + name + '\n' +
+        'رقم الهاتف: ' + phoneClean + '\n' +
+        'الاستفسار عن: ' + interest;
+
+      const waDigits = (CONFIG.whatsappInquiry || '').replace(/[^\d]/g, '');
+      const waUrl = 'https://wa.me/' + waDigits + '?text=' + encodeURIComponent(message);
+
+      inquiryNote.textContent = 'جارٍ فتح واتساب لإرسال استفسارك...';
+      inquiryNote.className = 'form-note success';
+      window.open(waUrl, '_blank', 'noopener');
+
+      setTimeout(() => {
+        inquiryForm.reset();
+        inquiryNote.textContent = 'تم تجهيز رسالتك. إذا لم يفتح واتساب، يمكنك الاتصال بنا مباشرة.';
+        inquiryNote.className = 'form-note success';
+      }, 600);
+    });
+  }
+
+  // -----------------------------
+  // Global escape / overlay behaviors
+  // -----------------------------
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (checkoutOverlay && checkoutOverlay.classList.contains('open')) { closeCheckout(); return; }
+      if (cartOverlay && cartOverlay.classList.contains('open')) { closeCart(); return; }
+    }
+  });
+
+  // -----------------------------
+  // Init
+  // -----------------------------
+  async function init() {
+    hydrateConfig();
+    loadCart();
+    renderProducts();
+    updateCartBadge();
+    renderCart();
+    initReveal(document);
+
+    // Load live data from Supabase (if configured)
+    if (supabase) {
+      try {
+        await Promise.all([loadRemoteSettings(), loadRemoteProducts()]);
+        hydrateConfig();
+        renderProducts();
+      } catch (e) {
+        console.warn('Supabase live load failed, using local data.', e);
+      }
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+
+})();
+
+
+
+
+
+
+
