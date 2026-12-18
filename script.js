@@ -275,15 +275,15 @@
   function productCardHTML(p) {
     const badge = p.badge ? `<div class="product-badge ${esc(p.badgeClass || '')}">${esc(p.badge)}</div>` : '';
     const sizes = Array.isArray(p.sizes) ? p.sizes : [];
-    const sizeOptions = sizes.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+    const sizeButtons = sizes.map((s) => `
+             <button type="button" class="size-btn" data-size-for="${esc(p.id)}" data-size-value="${esc(s)}" aria-pressed="false">${esc(s)}</button>`).join('');
     const sizeSelect = sizes.length
-      ? `<label class="product-size">
+      ? `<div class="product-size" data-size-group="${esc(p.id)}">
            <span class="product-size-label">المقاس</span>
-           <select class="product-size-select" data-size-for="${esc(p.id)}">
-             <option value="">اختر المقاس</option>
-             ${sizeOptions}
-           </select>
-         </label>`
+           <div class="size-options" role="radiogroup" aria-label="اختر المقاس">
+             ${sizeButtons}
+           </div>
+         </div>`
       : `<div class="product-size product-size-empty"></div>`;
 
     return `
@@ -331,11 +331,27 @@
     return String(v).replace(/[^a-zA-Z0-9_\-]/g, '\\$&');
   }
   function getSelectedSize(productId) {
-    const sel = document.querySelector(`[data-size-for="${cssEscape(productId)}"]`);
-    return sel ? sel.value : '';
+    const active = document.querySelector(`.size-btn[data-size-for="${cssEscape(productId)}"].is-selected`);
+    return active ? (active.getAttribute('data-size-value') || '') : '';
   }
 
   function bindProductActions() {
+    // size buttons (single-select per product)
+    $$('.size-btn[data-size-for]', productsGrid).forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        const id = btn.getAttribute('data-size-for');
+        if (!id) return;
+        $$(`.size-btn[data-size-for="${cssEscape(id)}"]`, productsGrid).forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle('is-selected', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        const group = btn.closest('.product-size');
+        if (group) group.classList.remove('field-error');
+      });
+    });
+
     $$('.product-add, .quick-add-btn', productsGrid).forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -344,12 +360,11 @@
         if (!product) return;
         let size = getSelectedSize(id);
         if (Array.isArray(product.sizes) && product.sizes.length && !size) {
-          // default to first size but nudge user
-          const sel = document.querySelector(`[data-size-for="${CSS.escape(id)}"]`);
-          if (sel) {
-            sel.focus();
-            sel.classList.add('field-error');
-            setTimeout(() => sel.classList.remove('field-error'), 800);
+          const group = document.querySelector(`[data-size-group="${cssEscape(id)}"]`);
+          if (group) {
+            group.classList.add('field-error');
+            group.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            setTimeout(() => group.classList.remove('field-error'), 900);
           }
           showToast('من فضلك اختر المقاس أولاً');
           return;

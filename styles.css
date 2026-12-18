@@ -2730,32 +2730,56 @@ a.footer-contact-value:hover {
   color: var(--ink-muted);
   letter-spacing: 0.02em;
 }
-.product-size-select {
-  width: 100%;
-  height: 46px;
-  padding: 0 14px 0 38px;
-  font-size: 13px;
-  font-family: var(--sans);
-  color: var(--ink);
-  background-color: #FCFAF7;
-  border: 1px solid #DCD5CA;
-  outline: none;
+.size-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 10px;
+  align-items: flex-start;
+}
+.size-btn {
   appearance: none;
   -webkit-appearance: none;
+  border: 1px solid #D9D4CC;
+  background: #FFFFFF;
+  color: #5E5A55;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 13px 18px;
+  min-width: 112px;
+  min-height: 48px;
+  border-radius: 2px;
   cursor: pointer;
-  transition: border-color 0.25s ease, box-shadow 0.25s ease;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235a5f63' stroke-width='1.8'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: left 12px center;
+  text-align: center;
+  white-space: nowrap;
+  transition: color 0.2s ease, border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
 }
-.product-size-select:hover { border-color: #b9aa8d; }
-.product-size-select:focus {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 4px rgba(200,169,106,0.10);
+.size-btn:hover {
+  border-color: #BDA46A;
+  color: #3E3A36;
 }
-.product-size-select.field-error {
-  border-color: #b46a5a;
-  box-shadow: 0 0 0 4px rgba(180,106,90,0.08);
+.size-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(200,169,106,0.12);
+}
+.size-btn.is-selected {
+  background: #FBF8F2;
+  color: #A8894E;
+  border-color: #A8894E;
+  box-shadow: inset 0 0 0 1px #A8894E;
+  font-weight: 700;
+}
+.product-size.field-error .size-btn {
+  border-color: #D8B9B1;
+}
+.product-size.field-error .size-options {
+  animation: sizeShake 0.35s ease;
+}
+@keyframes sizeShake {
+  0%,100% { transform: translateX(0); }
+  25% { transform: translateX(4px); }
+  75% { transform: translateX(-4px); }
 }
 .product-add {
   width: 100%;
