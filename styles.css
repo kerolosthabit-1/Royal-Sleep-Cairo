@@ -365,30 +365,6 @@ textarea:focus-visible {
   height: 42px;
 }
 
-.brand-logo {
-  display: block;
-  width: 84px;
-  height: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 6px 18px rgba(0,0,0,0.25));
-  transition: transform 0.4s ease, filter 0.4s ease, width 0.4s ease;
-}
-.brand:hover .brand-logo {
-  transform: scale(1.03);
-  filter: drop-shadow(0 10px 24px rgba(0,0,0,0.3));
-}
-.header.scrolled .brand-logo {
-  width: 68px;
-}
-.footer .brand-logo {
-  width: 132px;
-  filter: drop-shadow(0 8px 24px rgba(0,0,0,0.35));
-}
-.footer-brand-mark {
-  align-items: center;
-  gap: 14px;
-}
-
 .brand-name {
   display: flex;
   flex-direction: column;
@@ -2421,9 +2397,6 @@ a.footer-contact-value:hover {
     width: 36px;
     height: 36px;
   }
-  .brand-logo { width: 68px; }
-  .header.scrolled .brand-logo { width: 58px; }
-  .footer .brand-logo { width: 110px; }
   .brand-ar {
     font-size: 20px;
   }
