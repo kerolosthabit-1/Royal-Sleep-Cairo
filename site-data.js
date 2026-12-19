@@ -29,25 +29,37 @@ const SITE_CONFIG = {
 const PRODUCTS = [
   {
     id: "m-fotena",
-    name: "فوتينا بيلوتوب",
+    name: "مرتبة فوتينا",
     category: "connected",
     categoryLabel: "سوست متصلة",
-    tagline: "نعومة بيلوتوب فاخرة مع دعم متوازن للجسم",
+    tagline: "الراحة المتوازنة التي تثق بها كل ليلة",
     price: 4475,
-    sizes: ["100x195", "120x195", "150x195", "160x195", "180x200"],
-    badge: "الأكثر طلبًا",
+    sizes: [
+      { label: "100 × 195", price: 4475 },
+      { label: "120 × 195", price: 5200 },
+      { label: "150 × 195", price: 6100 },
+      { label: "160 × 195", price: 6500 },
+      { label: "180 × 200", price: 7200 }
+    ],
+    badge: "الأكثر مبيعاً",
     image: "https://images.unsplash.com/photo-1505693416388-ac5ce068fe85?q=80&w=1000&auto=format&fit=crop",
     type: "mattress"
   },
   {
     id: "m-maximum",
-    name: "ماكسيمام دبل بيلوتوب",
+    name: "المرتبة ماكسيموم",
     category: "connected",
     categoryLabel: "سوست متصلة",
-    tagline: "أقصى درجات الفخامة بطبقة بيلوتوب مزدوجة",
+    tagline: "دعامة قوية وتصميم فاخر لمن يطلب الأفضل",
     price: 5737,
-    sizes: ["100x195", "120x195", "150x195", "160x195", "180x200"],
-    badge: "جديد",
+    sizes: [
+      { label: "100 × 195", price: 5737 },
+      { label: "120 × 195", price: 6600 },
+      { label: "150 × 195", price: 7600 },
+      { label: "160 × 195", price: 8100 },
+      { label: "180 × 200", price: 8900 }
+    ],
+    badge: "فاخر",
     badgeClass: "badge-soft",
     image: "https://images.unsplash.com/photo-1616594039964-ae9021a400a0?q=80&w=1000&auto=format&fit=crop",
     type: "mattress"
@@ -57,21 +69,33 @@ const PRODUCTS = [
     name: "تيب توب",
     category: "connected",
     categoryLabel: "سوست متصلة",
-    tagline: "راحة يومية عملية بتشطيب أنيق ومتانة عالية",
+    tagline: "مراتب عملية بسعر مناسب وجودة موثوقة تدوم",
     price: 4590,
-    sizes: ["100x195", "120x195", "150x195", "160x195", "180x200"],
+    sizes: [
+      { label: "100 × 195", price: 4590 },
+      { label: "120 × 195", price: 5300 },
+      { label: "150 × 195", price: 6200 },
+      { label: "160 × 195", price: 6600 },
+      { label: "180 × 200", price: 7300 }
+    ],
     badge: "",
     image: "https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?q=80&w=1000&auto=format&fit=crop",
     type: "mattress"
   },
   {
     id: "m-medical",
-    name: "ميديكال كير",
+    name: "المرتبة طبية",
     category: "medical",
     categoryLabel: "مراتب طبية",
-    tagline: "دعم طبي متقدم يحافظ على استقامة العمود الفقري",
+    tagline: "دعم طبي مخصص لصحة الظهر والعمود الفقري",
     price: 5200,
-    sizes: ["100x195", "120x195", "150x195", "160x195", "180x200"],
+    sizes: [
+      { label: "100 × 195", price: 5200 },
+      { label: "120 × 195", price: 6000 },
+      { label: "150 × 195", price: 7000 },
+      { label: "160 × 195", price: 7400 },
+      { label: "180 × 200", price: 8200 }
+    ],
     badge: "طبي",
     badgeClass: "badge-gold",
     image: "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?q=80&w=1000&auto=format&fit=crop",

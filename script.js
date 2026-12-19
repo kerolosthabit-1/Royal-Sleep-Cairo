@@ -272,17 +272,57 @@
   // -----------------------------
   const productsGrid = $('productsGrid');
 
+  function normalizeSizeVariants(p) {
+    const raw = Array.isArray(p.sizes) ? p.sizes : [];
+    const base = Number(p.price) || 0;
+    const baseOld = (p.oldPrice !== undefined && p.oldPrice !== null && p.oldPrice !== '') ? Number(p.oldPrice) : null;
+    return raw.map((entry) => {
+      if (entry && typeof entry === 'object') {
+        const label = String(entry.label || entry.size || entry.name || '').trim();
+        const price = Number(entry.price ?? entry.value ?? base) || base;
+        const oldPrice = (entry.oldPrice !== undefined && entry.oldPrice !== null && entry.oldPrice !== '') ? Number(entry.oldPrice) : null;
+        return { label, price, oldPrice };
+      }
+      const str = String(entry || '').trim();
+      if (!str) return null;
+      // supports: "100x195=3500", "100x195:3500", "100x195|3500", "100x195 - 3500"
+      const m = str.match(/^(.+?)(?:s*(?:=|:|||-)s*)(d+(?:.d+)?)s*(?:|s*(d+(?:.d+)?))?s*$/);
+      if (m) {
+        return {
+          label: m[1].trim(),
+          price: Number(m[2]) || base,
+          oldPrice: m[3] ? (Number(m[3]) || null) : null
+        };
+      }
+      return { label: str, price: base, oldPrice: baseOld };
+    }).filter(v => v && v.label);
+  }
+
+  function productMinPrice(p, variants) {
+    const list = variants && variants.length ? variants : normalizeSizeVariants(p);
+    if (list.length) return Math.min(...list.map(v => Number(v.price) || 0).filter(n => n > 0));
+    return Number(p.price) || 0;
+  }
+
+  function formatPrice(n) {
+    return Number(n || 0).toLocaleString('ar-EG');
+  }
+
   function productCardHTML(p) {
     const badge = p.badge ? `<div class="product-badge ${esc(p.badgeClass || '')}">${esc(p.badge)}</div>` : '';
-    const sizes = Array.isArray(p.sizes) ? p.sizes : [];
-    const sizeButtons = sizes.map((s) => `
-             <button type="button" class="size-btn" data-size-for="${esc(p.id)}" data-size-value="${esc(s)}" aria-pressed="false">${esc(s)}</button>`).join('');
-    const sizeSelect = sizes.length
+    const variants = normalizeSizeVariants(p);
+    const hasVariants = variants.length > 0;
+    const displayPrice = hasVariants ? productMinPrice(p, variants) : (Number(p.price) || 0);
+    const pricePrefix = hasVariants ? 'يبدأ من' : 'السعر';
+    const sizeButtons = variants.map((v) => `
+             <button type="button" class="size-btn" data-size-for="${esc(p.id)}" data-size-value="${esc(v.label)}" data-size-price="${esc(String(v.price))}" data-size-old-price="${esc(v.oldPrice != null ? String(v.oldPrice) : '')}" aria-pressed="false">${esc(v.label)}</button>`).join('');
+    const sizeSelect = hasVariants
       ? `<div class="product-size" data-size-group="${esc(p.id)}">
-           <span class="product-size-label">المقاس</span>
+           <span class="product-size-label">اختر المقاس</span>
            <div class="size-options" role="radiogroup" aria-label="اختر المقاس">
              ${sizeButtons}
            </div>
+           <p class="size-hint" id="sizeHint-${esc(p.id)}">السعر يتغير حسب المقاس</p>
          </div>`
       : `<div class="product-size product-size-empty"></div>`;
 
@@ -300,8 +340,8 @@
           <h3 class="product-name">${esc(p.name)}</h3>
           <p class="product-tagline">${esc(p.tagline || '')}</p>
           <div class="product-meta">
-            <span class="product-price">يبدأ من <strong>${Number(p.price).toLocaleString('ar-EG')}</strong> ${esc(CONFIG.currency || 'ج.م')}</span>
-            <span class="product-sizes">${sizes.length ? sizes.length + ' مقاسات' : ''}</span>
+            <span class="product-price" id="price-${esc(p.id)}"><span class="price-prefix">${pricePrefix}</span> <strong class="price-amount">${formatPrice(displayPrice)}</strong> <span class="price-currency">${esc(CONFIG.currency || 'ج.م')}</span></span>
+            <span class="product-sizes">${hasVariants ? variants.length + ' مقاسات' : ''}</span>
           </div>
           <div class="product-actions">
             ${sizeSelect}
@@ -334,9 +374,31 @@
     const active = document.querySelector(`.size-btn[data-size-for="${cssEscape(productId)}"].is-selected`);
     return active ? (active.getAttribute('data-size-value') || '') : '';
   }
+  function getSelectedVariantPrice(productId) {
+    const active = document.querySelector(`.size-btn[data-size-for="${cssEscape(productId)}"].is-selected`);
+    if (!active) return null;
+    const raw = active.getAttribute('data-size-price');
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+
+  function updateProductPriceDisplay(productId) {
+    const product = PRODUCTS.find(p => p.id === productId);
+    if (!product) return;
+    const priceEl = document.getElementById('price-' + productId);
+    if (!priceEl) return;
+    const amountEl = priceEl.querySelector('.price-amount');
+    const prefixEl = priceEl.querySelector('.price-prefix');
+    const selectedPrice = getSelectedVariantPrice(productId);
+    const variants = normalizeSizeVariants(product);
+    const hasVariants = variants.length > 0;
+    const price = selectedPrice != null ? selectedPrice : (hasVariants ? productMinPrice(product, variants) : (Number(product.price) || 0));
+    if (amountEl) amountEl.textContent = formatPrice(price);
+    if (prefixEl) prefixEl.textContent = (hasVariants && selectedPrice == null) ? 'يبدأ من' : 'السعر';
+  }
 
   function bindProductActions() {
-    // size buttons (single-select per product)
+    // size buttons (single-select per product) + price update
     $$('.size-btn[data-size-for]', productsGrid).forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
@@ -349,6 +411,7 @@
         });
         const group = btn.closest('.product-size');
         if (group) group.classList.remove('field-error');
+        updateProductPriceDisplay(id);
       });
     });
 
@@ -358,8 +421,9 @@
         const id = btn.getAttribute('data-add');
         const product = PRODUCTS.find((p) => p.id === id);
         if (!product) return;
+        const variants = normalizeSizeVariants(product);
         let size = getSelectedSize(id);
-        if (Array.isArray(product.sizes) && product.sizes.length && !size) {
+        if (variants.length && !size) {
           const group = document.querySelector(`[data-size-group="${cssEscape(id)}"]`);
           if (group) {
             group.classList.add('field-error');
@@ -369,7 +433,9 @@
           showToast('من فضلك اختر المقاس أولاً');
           return;
         }
-        addToCart(product, size);
+        const selectedPrice = getSelectedVariantPrice(id);
+        const finalPrice = (selectedPrice != null) ? selectedPrice : (Number(product.price) || 0);
+        addToCart(product, size, finalPrice);
       });
     });
   }
@@ -432,8 +498,11 @@
     badge.classList.toggle('has-items', count > 0);
   }
 
-  function addToCart(product, size) {
-    const key = product.id + '::' + (size || '');
+  function addToCart(product, size, priceOverride) {
+    const finalPrice = (priceOverride !== undefined && priceOverride !== null && priceOverride !== '')
+      ? (Number(priceOverride) || 0)
+      : (Number(product.price) || 0);
+    const key = product.id + '::' + (size || '') + '::' + finalPrice;
     const existing = cart.find((i) => i.key === key);
     if (existing) {
       existing.qty += 1;
@@ -442,7 +511,7 @@
         key,
         id: product.id,
         name: product.name,
-        price: Number(product.price) || 0,
+        price: finalPrice,
         size: size || '',
         image: product.image || '',
         qty: 1

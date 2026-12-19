@@ -89,10 +89,49 @@
   }
 
   function parseSizes(input) {
-    return String(input || '')
-      .split(',')
+    // Supports:
+    // 1) JSON array: [{"label":"100×195","price":4475}, ...]
+    // 2) Lines or comma-separated: "100×195=4475, 120×195=5200"
+    // 3) Simple labels: "100×195, 120×195" (keeps compatibility)
+    const raw = String(input || '').trim();
+    if (!raw) return [];
+    if (raw.startsWith('[')) {
+      try {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          return arr.map(item => {
+            if (item && typeof item === 'object') {
+              const label = String(item.label || item.size || item.name || '').trim();
+              const price = item.price === '' || item.price === undefined || item.price === null ? undefined : Number(item.price);
+              const oldPrice = item.oldPrice === '' || item.oldPrice === undefined || item.oldPrice === null ? undefined : Number(item.oldPrice);
+              const out = { label };
+              if (Number.isFinite(price)) out.price = price;
+              if (Number.isFinite(oldPrice)) out.oldPrice = oldPrice;
+              return label ? out : null;
+            }
+            const label = String(item || '').trim();
+            return label ? label : null;
+          }).filter(Boolean);
+        }
+      } catch (_) { /* fall back */ }
+    }
+    return raw
+      .split(/\n|,/)
       .map(s => s.trim())
-      .filter(Boolean);
+      .filter(Boolean)
+      .map(token => {
+        const m = token.match(/^(.+?)(?:\s*(?:=|:|\||-)\s*)(\d+(?:\.\d+)?)(?:\s*(?:\||,)\s*(\d+(?:\.\d+)?))?\s*$/);
+        if (m) {
+          const label = m[1].trim();
+          const price = Number(m[2]);
+          const oldPrice = m[3] ? Number(m[3]) : undefined;
+          const out = { label };
+          if (Number.isFinite(price)) out.price = price;
+          if (Number.isFinite(oldPrice)) out.oldPrice = oldPrice;
+          return out;
+        }
+        return token;
+      });
   }
 
   function normalizeProduct(row) {
@@ -232,6 +271,80 @@
     });
   }
 
+  function normalizeSizeItems(rawSizes) {
+    const arr = Array.isArray(rawSizes) ? rawSizes : parseSizes(rawSizes);
+    return arr.map(item => {
+      if (item && typeof item === 'object') {
+        return {
+          label: String(item.label || item.size || item.name || '').trim(),
+          price: (item.price === undefined || item.price === null || item.price === '') ? '' : Number(item.price),
+          oldPrice: (item.oldPrice === undefined || item.oldPrice === null || item.oldPrice === '') ? '' : Number(item.oldPrice),
+        };
+      }
+      const str = String(item || '').trim();
+      if (!str) return null;
+      const m = str.match(/^(.+?)(?:\s*(?:=|:|\||-)\s*)(\d+(?:\.\d+)?)(?:\s*(?:\||,)\s*(\d+(?:\.\d+)?))?\s*$/);
+      if (m) return { label: m[1].trim(), price: Number(m[2]), oldPrice: m[3] ? Number(m[3]) : '' };
+      return { label: str, price: '', oldPrice: '' };
+    }).filter(x => x && x.label);
+  }
+
+  function renderSizeRows(items) {
+    const wrap = $('sizesEditor');
+    if (!wrap) return;
+    const list = (items && items.length) ? items : [{ label: '', price: '', oldPrice: '' }];
+    wrap.innerHTML = list.map((item) =>
+      '<div class="size-row" data-size-row>' +
+        '<div><span class="field-label">المقاس</span><input class="field-input" data-size-label placeholder="مثال: 100 × 195" value="' + esc(item.label || '') + '"></div>' +
+        '<div><span class="field-label">السعر (ج.م)</span><input class="field-input" data-size-price type="number" min="0" step="0.01" placeholder="0" value="' + (item.price === '' || item.price === undefined ? '' : esc(item.price)) + '"></div>' +
+        '<div><span class="field-label">قبل الخصم (اختياري)</span><input class="field-input" data-size-old-price type="number" min="0" step="0.01" placeholder="—" value="' + (item.oldPrice === '' || item.oldPrice === undefined ? '' : esc(item.oldPrice)) + '"></div>' +
+        '<button type="button" class="size-row-remove" data-remove-size-row>حذف</button>' +
+      '</div>'
+    ).join('');
+
+    $$('.size-row-remove', wrap).forEach(btn => {
+      btn.addEventListener('click', () => {
+        const rows = $$('.size-row', wrap);
+        if (rows.length <= 1) {
+          rows[0].querySelectorAll('input').forEach(i => i.value = '');
+          syncSizesHidden();
+          return;
+        }
+        btn.closest('.size-row')?.remove();
+        syncSizesHidden();
+      });
+    });
+    $$('[data-size-label],[data-size-price],[data-size-old-price]', wrap).forEach(inp => {
+      inp.addEventListener('input', syncSizesHidden);
+    });
+    syncSizesHidden();
+  }
+
+  function collectSizeItems() {
+    const wrap = $('sizesEditor');
+    if (!wrap) return parseSizes($('p_sizes')?.value || '');
+    const rows = $$('.size-row', wrap);
+    const items = [];
+    rows.forEach(row => {
+      const label = row.querySelector('[data-size-label]')?.value.trim() || '';
+      const priceRaw = row.querySelector('[data-size-price]')?.value;
+      const oldRaw = row.querySelector('[data-size-old-price]')?.value;
+      if (!label) return;
+      const hasPrice = priceRaw !== '' && priceRaw !== null && priceRaw !== undefined && Number.isFinite(Number(priceRaw));
+      const hasOld = oldRaw !== '' && oldRaw !== null && oldRaw !== undefined && Number.isFinite(Number(oldRaw));
+      if (hasPrice && hasOld) items.push(label + '=' + Number(priceRaw) + '|' + Number(oldRaw));
+      else if (hasPrice) items.push(label + '=' + Number(priceRaw));
+      else items.push(label);
+    });
+    return items;
+  }
+
+  function syncSizesHidden() {
+    const hidden = $('p_sizes');
+    if (!hidden) return;
+    hidden.value = JSON.stringify(collectSizeItems());
+  }
+
   function openProductModal(productId = null) {
     state.editingProductId = productId;
     const modal = $('productModal');
@@ -250,7 +363,7 @@
       $('p_tagline').value = p.tagline || '';
       $('p_price').value = p.price ?? '';
       $('p_old_price').value = p.old_price ?? '';
-      $('p_sizes').value = (p.sizes || []).join(', ');
+      renderSizeRows(normalizeSizeItems(p.sizes || []));
       $('p_badge').value = p.badge || '';
       $('p_sort_order').value = p.sort_order ?? 100;
       $('p_is_active').value = String(p.is_active !== false);
@@ -262,10 +375,11 @@
       form.reset();
       $('productId').value = '';
       $('p_category').value = 'connected';
-      $('p_category_label').value = 'سوست متصلة';
+      $('p_category_label').value = 'سوست متصل';
       $('p_sort_order').value = 100;
       $('p_is_active').value = 'true';
       $('p_image_url').value = '';
+      renderSizeRows([]);
       deleteBtn.style.display = 'none';
       renderImagePreview('');
     }
@@ -302,7 +416,7 @@
       tagline: $('p_tagline').value.trim(),
       price: Number($('p_price').value || 0),
       old_price: oldPriceRaw === '' ? null : Number(oldPriceRaw),
-      sizes: parseSizes($('p_sizes').value),
+      sizes: collectSizeItems(),
       badge: $('p_badge').value.trim(),
       sort_order: parseInt($('p_sort_order').value || '100', 10),
       is_active: $('p_is_active').value === 'true',
@@ -711,6 +825,17 @@
     $('addProductBtn').addEventListener('click', () => openProductModal(null));
     $('closeProductModal').addEventListener('click', closeProductModal);
     $('cancelProductBtn').addEventListener('click', closeProductModal);
+    const addSizeRowBtn = $('addSizeRowBtn');
+    if (addSizeRowBtn) addSizeRowBtn.addEventListener('click', () => {
+      const wrap = $('sizesEditor'); if (!wrap) return;
+      const current = collectSizeItems();
+      current.push({ label: '', price: '', oldPrice: '' });
+      renderSizeRows(current);
+      const last = wrap.querySelector('.size-row:last-child input[data-size-label]');
+      if (last) last.focus();
+    });
+    const clearSizeRowsBtn = $('clearSizeRowsBtn');
+    if (clearSizeRowsBtn) clearSizeRowsBtn.addEventListener('click', () => { renderSizeRows([]); });
     $('productForm').addEventListener('submit', saveProduct);
     $('deleteProductBtn').addEventListener('click', deleteProduct);
     $('productSearch').addEventListener('input', renderProducts);

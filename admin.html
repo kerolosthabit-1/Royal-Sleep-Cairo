@@ -265,6 +265,16 @@
             <span class="field-label">المقاسات (افصل بفاصلة ,)</span>
             <input class="field-input" name="sizes" id="p_sizes" placeholder="100x195, 120x195, 160x195, 180x200" />
           </label>
+          <div class="field full">
+            <span class="field-label">مقاسات المنتج والأسعار</span>
+            <p class="field-hint" style="margin:0 0 8px;color:#6c655c;font-size:12px;">أضف كل مقاس وسعره. العميل هيضغط على زر المقاس والسعر هيتغير تلقائيًا.</p>
+            <div id="sizesEditor" class="sizes-editor"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+              <button type="button" class="btn btn-light" id="addSizeRowBtn">+ إضافة مقاس</button>
+              <button type="button" class="btn btn-light" id="clearSizeRowsBtn" style="background:#fff;">مسح المقاسات</button>
+            </div>
+            <input type="hidden" name="sizes" id="p_sizes" />
+          </div>
           <label class="field">
             <span class="field-label">شارة (اختياري)</span>
             <input class="field-input" name="badge" id="p_badge" placeholder="مثال: الأكثر مبيعًا / عرض / جديد" />
