@@ -288,7 +288,7 @@
       const str = String(entry || '').trim();
       if (!str) return null;
       // supports: "100x195=3500", "100x195:3500", "100x195|3500", "100x195 - 3500"
-      const m = str.match(/^(.+?)(?:s*(?:=|:|||-)s*)(d+(?:.d+)?)s*(?:|s*(d+(?:.d+)?))?s*$/);
+      const m = str.match(/^(.+?)(?:\s*(?:=|:|\||-)\s*)(\d+(?:\.\d+)?)(?:\s*(?:\||,)\s*(\d+(?:\.\d+)?))?\s*$/);
       if (m) {
         return {
           label: m[1].trim(),
@@ -411,7 +411,7 @@
       });
     });
 
-    $('.product-add', productsGrid).forEach((btn) => {
+    $$('.product-add', productsGrid).forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         const id = btn.getAttribute('data-add');
