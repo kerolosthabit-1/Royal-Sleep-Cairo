@@ -81,26 +81,8 @@ const PRODUCTS = [
     badge: "",
     image: "https://images.unsplash.com/photo-1617325247661-675ab4b64ae2?q=80&w=1000&auto=format&fit=crop",
     type: "mattress"
-  },
-  {
-    id: "m-medical",
-    name: "المرتبة طبية",
-    category: "medical",
-    categoryLabel: "مراتب طبية",
-    tagline: "دعم طبي مخصص لصحة الظهر والعمود الفقري",
-    price: 5200,
-    sizes: [
-      { label: "100 × 195", price: 5200 },
-      { label: "120 × 195", price: 6000 },
-      { label: "150 × 195", price: 7000 },
-      { label: "160 × 195", price: 7400 },
-      { label: "180 × 200", price: 8200 }
-    ],
-    badge: "طبي",
-    badgeClass: "badge-gold",
-    image: "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?q=80&w=1000&auto=format&fit=crop",
-    type: "mattress"
   }
+
 ];
 
 
