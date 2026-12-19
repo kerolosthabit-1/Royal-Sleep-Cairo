@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=20260420-1" />
+  <link rel="stylesheet" href="admin.css?v=20260420-3" />
 </head>
 <body>
   <div class="admin-shell">
@@ -290,24 +290,36 @@
             </select>
           </label>
 
-          <div class="field full">
-            <span class="field-label">صورة المنتج</span>
-            <div class="image-upload-row">
-              <div class="image-preview" id="imagePreview">
-                <span class="image-preview-placeholder">لا توجد صورة</span>
-              </div>
-              <div class="image-upload-controls">
-                <input class="field-input" name="image_url" id="p_image_url" placeholder="رابط الصورة (أو ارفع صورة)" />
-                <div class="image-upload-actions">
-                  <label class="btn btn-light btn-file">
-                    <input type="file" id="productImageFile" accept="image/*" hidden />
-                    <span>رفع صورة</span>
-                  </label>
-                  <span class="upload-status" id="uploadStatus"></span>
-                </div>
-                <p class="field-hint">يمكنك رفع صورة من جهازك أو لصق رابط صورة مباشرة. الأفضل رفع صورة واضحة بخلفية نظيفة.</p>
-              </div>
+                    <div class="field full">
+            <span class="field-label">صور وفيديوهات المنتج</span>
+            <p class="field-hint" style="margin:0 0 8px;color:#6c655c;font-size:12px;">أول صورة هتكون صورة الغلاف. تقدر ترفع صور كتير وفيديو.</p>
+            <div id="mediaGallery" class="media-gallery"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;">
+              <label class="btn btn-light" for="imageFileInput" style="cursor:pointer;">
+                <span>+ رفع صور/فيديو</span>
+              </label>
+              <input type="file" id="imageFileInput" accept="image/*,video/mp4,video/webm,video/ogg" multiple style="display:none" />
+              <button type="button" class="btn btn-light" id="addMediaUrlBtn" style="background:#fff;">+ إضافة رابط</button>
+              <span class="upload-status" id="uploadStatus"></span>
             </div>
+            <div id="mediaUrlRow" style="display:none;margin-top:10px;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+              <label class="field" style="flex:1;min-width:220px;margin:0;">
+                <span class="field-label">رابط صورة/فيديو</span>
+                <input class="field-input" id="mediaUrlInput" placeholder="https://..." />
+              </label>
+              <label class="field" style="width:160px;margin:0;">
+                <span class="field-label">النوع</span>
+                <select class="field-input field-select" id="mediaUrlType">
+                  <option value="auto">تلقائي</option>
+                  <option value="image">صورة</option>
+                  <option value="video">فيديو</option>
+                </select>
+              </label>
+              <button type="button" class="btn btn-primary" id="confirmMediaUrlBtn" style="padding:12px 14px;">إضافة</button>
+            </div>
+            <input type="hidden" name="image_url" id="p_image_url" />
+            <input type="hidden" name="gallery_json" id="p_gallery_json" />
+            <input type="hidden" name="video_url" id="p_video_url" />
           </div>
         </div>
 
@@ -376,7 +388,7 @@
   }
 </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=20260420-1"></script>
-  <script src="admin.js?v=20260420-1"></script>
+  <script src="supabase-config.js?v=20260420-3"></script>
+  <script src="admin.js?v=20260420-3"></script>
 </body>
 </html>

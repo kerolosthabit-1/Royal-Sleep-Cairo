@@ -39,12 +39,19 @@ create table if not exists public.products (
   sizes text[] not null default '{}',
   badge text not null default '',
   image_url text not null default '',
+  gallery jsonb not null default '[]'::jsonb,
+  video_url text not null default '',
   is_active boolean not null default true,
   sort_order int not null default 100,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
+
+
+-- 2b) Migration (لو الجدول موجود بالفعل) شغّل دول مرة واحدة:
+alter table public.products add column if not exists gallery jsonb not null default '[]'::jsonb;
+alter table public.products add column if not exists video_url text not null default '';
 -- 3) جدول الطلبات
 create table if not exists public.orders (
   id uuid primary key default gen_random_uuid(),

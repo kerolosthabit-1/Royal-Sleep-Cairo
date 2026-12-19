@@ -71,7 +71,30 @@
     !String(sbCfg.anonKey).includes('PUT-YOUR'));
   const supabase = supabaseReady ? window.supabase.createClient(sbCfg.url, sbCfg.anonKey) : null;
 
+  function normalizeGallery(row) {
+    let g = row.gallery;
+    if (typeof g === 'string') { try { g = JSON.parse(g); } catch { g = []; } }
+    if (!Array.isArray(g)) g = [];
+    const out = [];
+    const push = (item) => {
+      if (!item) return;
+      if (typeof item === 'string') { const url = item.trim(); if (url) out.push({ type: /\.(mp4|webm|ogg)(\?|#|$)/i.test(url) ? 'video' : 'image', url }); return; }
+      const url = String(item.url || item.src || '').trim();
+      if (!url) return;
+      const type = String(item.type || '').toLowerCase() === 'video' || /\.(mp4|webm|ogg)(\?|#|$)/i.test(url) ? 'video' : 'image';
+      out.push({ type, url });
+    };
+    g.forEach(push);
+    const main = String(row.image_url || row.image || '').trim();
+    if (main && !out.some(x => x.url === main)) out.unshift({ type: 'image', url: main });
+    const video = String(row.video_url || '').trim();
+    if (video && !out.some(x => x.url === video)) out.push({ type: /\.(mp4|webm|ogg)(\?|#|$)/i.test(video) ? 'video' : 'video', url: video });
+    return out;
+  }
+
   function normalizeProduct(row) {
+    const gallery = normalizeGallery(row);
+    const firstImage = (gallery.find(x => x.type === 'image') || gallery[0] || {}).url || '';
     return {
       id: row.id,
       name: row.name || '',
@@ -82,7 +105,9 @@
       oldPrice: row.old_price ? Number(row.old_price) : null,
       sizes: Array.isArray(row.sizes) ? row.sizes : (typeof row.sizes === 'string' ? row.sizes.split(',').map(s=>s.trim()).filter(Boolean) : []),
       badge: row.badge || '',
-      image: row.image_url || row.image || '',
+      image: firstImage || row.image_url || row.image || '',
+      gallery,
+      videoUrl: String(row.video_url || '').trim(),
       type: row.type || 'mattress'
     };
   }
@@ -326,11 +351,21 @@
          </div>`
       : `<div class="product-size product-size-empty"></div>`;
 
+    const gallery = (Array.isArray(p.gallery) && p.gallery.length ? p.gallery : (p.image ? [{type:'image', url:p.image}] : [])).filter(x=>x && x.url);
+    const slides = gallery.length ? gallery : [{type:'image', url: p.image || ''}];
+    const slidesHtml = slides.map((m, i) => `<div class="media-slide${i===0?' is-active':''}" data-slide="${i}">${m.type === 'video'
+      ? `<video src="${esc(m.url)}" controls playsinline preload="metadata"></video>`
+      : `<img src="${esc(m.url)}" alt="${esc(p.name)} - ${i+1}" loading="lazy" decoding="async">`}</div>`).join('');
+    const dotsHtml = slides.length > 1 ? `<div class="media-dots">${slides.map((m,i)=>`<button type="button" class="media-dot${i===0?' is-active':''}" data-media-dot="${i}" data-media-for="${esc(p.id)}" aria-label="${m.type==='video'?'فيديو':'صورة'} ${i+1}"></button>`).join('')}</div>` : '';
+    const navHtml = slides.length > 1 ? `<button type="button" class="media-nav prev" data-media-nav="-1" data-media-for="${esc(p.id)}" aria-label="السابق">&#10094;</button><button type="button" class="media-nav next" data-media-nav="1" data-media-for="${esc(p.id)}" aria-label="التالي">&#10095;</button>` : '';
+
     return `
       <article class="product-card reveal" data-category="${esc(p.category || 'all')}" data-id="${esc(p.id)}">
-        <div class="product-media">
+        <div class="product-media product-media-slider" data-media-slider data-active="0">
           ${badge}
-          <img src="${esc(p.image)}" alt="${esc(p.name)} من ${esc(CONFIG.brandName)}" loading="lazy" decoding="async">
+          <div class="media-slides">${slidesHtml || `<div class="media-slide is-active"><img src="${esc(p.image)}" alt="${esc(p.name)}"></div>`}</div>
+          ${navHtml}
+          ${dotsHtml}
         </div>
         <div class="product-body">
           <p class="product-category">${esc(p.categoryLabel || '')}</p>
@@ -350,6 +385,41 @@
       </article>`;
   }
 
+  function setActiveSlide(slider, index) {
+    if (!slider) return;
+    const slides = Array.from(slider.querySelectorAll('.media-slide'));
+    if (!slides.length) return;
+    const total = slides.length;
+    const next = ((index % total) + total) % total;
+    slides.forEach((el, i) => el.classList.toggle('is-active', i === next));
+    slider.querySelectorAll('[data-media-dot]').forEach((d) => {
+      const on = Number(d.getAttribute('data-media-dot')) === next;
+      d.classList.toggle('is-active', on);
+      d.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    slider.setAttribute('data-active', String(next));
+    // pause videos in inactive slides
+    slides.forEach((el, i) => { if (i !== next) { const v = el.querySelector('video'); if (v && !v.paused) try { v.pause(); } catch {} } });
+  }
+
+  function bindMediaSliders() {
+    if (!productsGrid) return;
+    $$('.product-media-slider', productsGrid).forEach((slider) => {
+      if (slider._bound) return;
+      slider._bound = true;
+      slider.addEventListener('click', (e) => {
+        const nav = e.target.closest('[data-media-nav]');
+        const dot = e.target.closest('[data-media-dot]');
+        if (!nav && !dot) return;
+        e.preventDefault();
+        const slides = slider.querySelectorAll('.media-slide');
+        const active = Number(slider.getAttribute('data-active') || 0);
+        if (dot) { setActiveSlide(slider, Number(dot.getAttribute('data-media-dot') || 0)); return; }
+        const dir = Number(nav.getAttribute('data-media-nav') || 1);
+        setActiveSlide(slider, active + dir);
+      });
+    });
+  }
   // tagline expand/collapse (delegated)
   if (productsGrid && !productsGrid._taglineBound) {
     productsGrid._taglineBound = true;
@@ -408,6 +478,7 @@
   }
 
   function bindProductActions() {
+    bindMediaSliders();
     // size buttons (single-select per product) + price update
     $$('.size-btn[data-size-for]', productsGrid).forEach((btn) => {
       btn.addEventListener('click', (e) => {

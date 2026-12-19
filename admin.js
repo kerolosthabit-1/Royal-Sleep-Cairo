@@ -402,8 +402,9 @@
       $('p_sort_order').value = p.sort_order ?? 100;
       $('p_is_active').value = String(p.is_active !== false);
       $('p_image_url').value = p.image_url || '';
+      setGalleryItems(Array.isArray(p.gallery) && p.gallery.length ? p.gallery : (p.image_url ? [{type:'image', url:p.image_url}] : []));
+      if ($('p_video_url')) $('p_video_url').value = p.video_url || '';
       deleteBtn.style.display = '';
-      renderImagePreview(p.image_url);
     } else {
       $('productModalTitle').textContent = 'إضافة منتج';
       form.reset();
@@ -413,9 +414,11 @@
       $('p_sort_order').value = 100;
       $('p_is_active').value = 'true';
       $('p_image_url').value = '';
+      if ($('p_video_url')) $('p_video_url').value = '';
+      if ($('p_gallery_json')) $('p_gallery_json').value = '[]';
       renderSizeRows([]);
       deleteBtn.style.display = 'none';
-      renderImagePreview('');
+      renderMediaGallery();
     }
 
     modal.classList.add('open');
@@ -426,17 +429,79 @@
     state.editingProductId = null;
     $('productForm').reset();
     setNote('productFormNote', '');
-    renderImagePreview('');
+    setGalleryItems([]);
+  }
+
+  function normalizeGalleryInput(items) {
+    const out = [];
+    (Array.isArray(items) ? items : []).forEach((item) => {
+      if (!item) return;
+      const url = String(item.url || '').trim();
+      if (!url) return;
+      const isVideo = item.type === 'video' || /\.(mp4|webm|ogg)(\?|#|$)/i.test(url);
+      out.push({ type: isVideo ? 'video' : 'image', url });
+    });
+    return out;
+  }
+
+  function getGalleryItems() {
+    try { return normalizeGalleryInput(JSON.parse($('p_gallery_json')?.value || '[]')); }
+    catch { return []; }
+  }
+
+  function setGalleryItems(items) {
+    const normalized = normalizeGalleryInput(items);
+    const firstImage = (normalized.find(x => x.type === 'image') || {}).url || '';
+    const firstVideo = (normalized.find(x => x.type === 'video') || {}).url || '';
+    const g = $('p_gallery_json'); if (g) g.value = JSON.stringify(normalized);
+    const img = $('p_image_url'); if (img) img.value = firstImage || (normalized[0]?.url || '');
+    const vid = $('p_video_url'); if (vid) vid.value = firstVideo;
+    renderMediaGallery();
+  }
+
+  function renderMediaGallery() {
+    const wrap = $('mediaGallery');
+    if (!wrap) return;
+    const items = getGalleryItems();
+    if (!items.length) {
+      wrap.innerHTML = '<div class="media-empty">لا توجد صور/فيديو بعد. ارفع ملفات أو أضف رابط.</div>';
+      return;
+    }
+    wrap.innerHTML = items.map((m, i) => {
+      const thumb = m.type === 'video'
+        ? `<div class="media-thumb media-thumb-video"><video src="${esc(m.url)}" muted playsinline preload="metadata"></video><span class="media-badge">فيديو</span></div>`
+        : `<div class="media-thumb"><img src="${esc(m.url)}" alt="media ${i+1}" loading="lazy"></div>`;
+      return `<div class="media-card" data-media-index="${i}">
+        ${thumb}
+        <div class="media-card-body">
+          <div class="media-card-url" title="${esc(m.url)}">${i === 0 ? '<strong>غلاف</strong> · ' : ''}${m.type === 'video' ? 'فيديو' : 'صورة'}</div>
+          <div class="media-card-actions">
+            <button type="button" class="btn-mini" data-media-up="${i}">↑</button>
+            <button type="button" class="btn-mini" data-media-down="${i}">↓</button>
+            <button type="button" class="btn-mini danger" data-media-remove="${i}">حذف</button>
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+
+    $('[data-media-remove]', wrap).forEach(btn => btn.addEventListener('click', () => {
+      const i = Number(btn.getAttribute('data-media-remove'));
+      const arr = getGalleryItems(); arr.splice(i,1); setGalleryItems(arr);
+    }));
+    $('[data-media-up]', wrap).forEach(btn => btn.addEventListener('click', () => {
+      const i = Number(btn.getAttribute('data-media-up')); if (i <= 0) return;
+      const arr = getGalleryItems(); [arr[i-1], arr[i]] = [arr[i], arr[i-1]]; setGalleryItems(arr);
+    }));
+    $('[data-media-down]', wrap).forEach(btn => btn.addEventListener('click', () => {
+      const i = Number(btn.getAttribute('data-media-down'));
+      const arr = getGalleryItems(); if (i >= arr.length-1) return;
+      [arr[i+1], arr[i]] = [arr[i], arr[i+1]]; setGalleryItems(arr);
+    }));
   }
 
   function renderImagePreview(url) {
-    const wrap = $('imagePreview');
-    if (!wrap) return;
-    if (url) {
-      wrap.innerHTML = `<img src="${esc(url)}" alt="معاينة الصورة" onerror="this.remove(); this.parentElement.innerHTML='<span class=\\'image-preview-placeholder\\'>تعذر تحميل الصورة</span>'">`;
-    } else {
-      wrap.innerHTML = '<span class="image-preview-placeholder">لا توجد صورة</span>';
-    }
+    if (url && !getGalleryItems().length) setGalleryItems([{type:'image', url}]);
+    else renderMediaGallery();
   }
 
   function collectProductForm() {
@@ -455,6 +520,8 @@
       sort_order: parseInt($('p_sort_order').value || '100', 10),
       is_active: $('p_is_active').value === 'true',
       image_url: $('p_image_url').value.trim(),
+      gallery: getGalleryItems(),
+      video_url: $('p_video_url')?.value.trim() || '',
     };
   }
 
@@ -469,20 +536,21 @@
     setNote('productFormNote', 'جارٍ الحفظ...');
 
     try {
-      if (state.editingProductId) {
-        const { error } = await state.supabase
-          .from('products')
-          .update(payload)
-          .eq('id', state.editingProductId);
-        if (error) throw error;
-        showToast('تم تحديث المنتج');
-      } else {
-        const { error } = await state.supabase
-          .from('products')
-          .insert(payload);
-        if (error) throw error;
-        showToast('تمت إضافة المنتج');
+      const savePayload = async (tablePayload) => {
+        if (state.editingProductId) {
+          return await state.supabase.from('products').update(tablePayload).eq('id', state.editingProductId);
+        }
+        return await state.supabase.from('products').insert(tablePayload);
+      };
+
+      let { error } = await savePayload(payload);
+      // Backward compatibility if DB migration (gallery/video_url) not run yet
+      if (error && /gallery|video_url|column/i.test(error.message || '') && (payload.gallery || payload.video_url !== undefined)) {
+        const { gallery, video_url, ...legacy } = payload;
+        ({ error } = await savePayload(legacy));
       }
+      if (error) throw error;
+      showToast(state.editingProductId ? 'تم تحديث المنتج' : 'تمت إضافة المنتج');
       closeProductModal();
       await loadProducts();
     } catch (err) {
@@ -532,38 +600,38 @@
   }
 
   // -----------------------------
-  // Image upload
+  // Image / video upload (multi)
   // -----------------------------
-  async function uploadProductImage(file) {
-    if (!file) return;
+  async function uploadProductMedia(files) {
+    const list = Array.from(files || []);
+    if (!list.length) return;
     const status = $('uploadStatus');
-    status.textContent = 'جارٍ رفع الصورة...';
-    status.className = 'upload-status';
+    const bucket = cfg.storageBucket || 'product-images';
+    let ok = 0; let fail = 0;
+    const items = getGalleryItems();
 
-    try {
-      const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
-      const safeName = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
-      const path = 'products/' + safeName;
-      const bucket = cfg.storageBucket || 'product-images';
-
-      const { error: uploadError } = await state.supabase
-        .storage
-        .from(bucket)
-        .upload(path, file, { cacheControl: '3600', upsert: false });
-
-      if (uploadError) throw uploadError;
-
-      const { data } = state.supabase.storage.from(bucket).getPublicUrl(path);
-      const publicUrl = data.publicUrl;
-      $('p_image_url').value = publicUrl;
-      renderImagePreview(publicUrl);
-      status.textContent = 'تم رفع الصورة بنجاح';
-      status.className = 'upload-status success';
-    } catch (err) {
-      console.error(err);
-      status.textContent = 'فشل رفع الصورة: ' + (err.message || err);
-      status.className = 'upload-status error';
+    for (let idx = 0; idx < list.length; idx++) {
+      const file = list[idx];
+      status.textContent = 'جاري رفع ' + (idx + 1) + '/' + list.length + '...';
+      status.className = 'upload-status';
+      try {
+        const ext = (file.name.split('.').pop() || (file.type.startsWith('video/') ? 'mp4' : 'jpg')).toLowerCase().replace(/[^a-z0-9]/g, '');
+        const safeName = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+        const path = 'products/' + safeName;
+        const { error: uploadError } = await state.supabase.storage.from(bucket).upload(path, file, { cacheControl: '3600', upsert: false });
+        if (uploadError) throw uploadError;
+        const { data } = state.supabase.storage.from(bucket).getPublicUrl(path);
+        const isVideo = (file.type || '').startsWith('video/') || /\.(mp4|webm|ogg)$/i.test(file.name || '');
+        items.push({ type: isVideo ? 'video' : 'image', url: data.publicUrl });
+        ok++;
+      } catch (err) {
+        console.error(err);
+        fail++;
+      }
     }
+    setGalleryItems(items);
+    status.textContent = fail ? ('تم رفع ' + ok + ' وفشل ' + fail) : ('تم رفع ' + ok + ' ملف بنجاح');
+    status.className = fail ? 'upload-status error' : 'upload-status success';
   }
   // -----------------------------
   // Orders
@@ -875,7 +943,20 @@
       }
     });
 
-    $('p_image_url').addEventListener('input', (e) => renderImagePreview(e.target.value.trim()));
+    const addMediaUrlBtn = $('addMediaUrlBtn');
+    if (addMediaUrlBtn) addMediaUrlBtn.addEventListener('click', () => {
+      const row = $('mediaUrlRow'); if (!row) return; row.style.display = row.style.display === 'none' ? 'flex' : 'none';
+    });
+    const confirmMediaUrlBtn = $('confirmMediaUrlBtn');
+    if (confirmMediaUrlBtn) confirmMediaUrlBtn.addEventListener('click', () => {
+      const url = ($('mediaUrlInput')?.value || '').trim();
+      if (!url) return;
+      let type = $('mediaUrlType')?.value || 'auto';
+      if (type === 'auto') type = /\.(mp4|webm|ogg)(\?|#|$)/i.test(url) ? 'video' : 'image';
+      const arr = getGalleryItems(); arr.push({ type, url }); setGalleryItems(arr);
+      $('mediaUrlInput').value = '';
+      const row = $('mediaUrlRow'); if (row) row.style.display = 'none';
+    });
     $('productImageFile').addEventListener('change', (e) => {
       const file = e.target.files && e.target.files[0];
       if (file) uploadProductImage(file);
