@@ -286,13 +286,38 @@
       const m = str.match(/^(.+?)(?:\s*(?:=|:|\||-)\s*)(\d+(?:\.\d+)?)(?:\s*(?:\||,)\s*(\d+(?:\.\d+)?))?\s*$/);
       if (m) return { label: m[1].trim(), price: Number(m[2]), oldPrice: m[3] ? Number(m[3]) : '' };
       return { label: str, price: '', oldPrice: '' };
-    }).filter(x => x && x.label);
+    }).filter(x => x && (x.label !== '' || x.price !== '' || x.oldPrice !== ''));
+  }
+
+  function readSizeRows() {
+    const wrap = $('sizesEditor');
+    if (!wrap) return [];
+    return $$('.size-row', wrap).map(row => ({
+      label: row.querySelector('[data-size-label]')?.value.trim() || '',
+      price: row.querySelector('[data-size-price]')?.value ?? '',
+      oldPrice: row.querySelector('[data-size-old-price]')?.value ?? ''
+    }));
   }
 
   function renderSizeRows(items) {
     const wrap = $('sizesEditor');
     if (!wrap) return;
-    const list = (items && items.length) ? items : [{ label: '', price: '', oldPrice: '' }];
+    const normalized = (items && items.length)
+      ? items.map(it => {
+          if (it && typeof it === 'object') {
+            return {
+              label: String(it.label || '').trim(),
+              price: (it.price === undefined || it.price === null) ? '' : it.price,
+              oldPrice: (it.oldPrice === undefined || it.oldPrice === null) ? '' : it.oldPrice
+            };
+          }
+          // string token
+          const n = normalizeSizeItems([it]);
+          return n[0] || { label: String(it || ''), price: '', oldPrice: '' };
+        })
+      : [{ label: '', price: '', oldPrice: '' }];
+    const list = normalized.length ? normalized : [{ label: '', price: '', oldPrice: '' }];
+
     wrap.innerHTML = list.map((item) =>
       '<div class="size-row" data-size-row>' +
         '<div><span class="field-label">المقاس</span><input class="field-input" data-size-label placeholder="مثال: 100 × 195" value="' + esc(item.label || '') + '"></div>' +
@@ -321,15 +346,13 @@
   }
 
   function collectSizeItems() {
-    const wrap = $('sizesEditor');
-    if (!wrap) return parseSizes($('p_sizes')?.value || '');
-    const rows = $$('.size-row', wrap);
+    const rows = readSizeRows();
     const items = [];
     rows.forEach(row => {
-      const label = row.querySelector('[data-size-label]')?.value.trim() || '';
-      const priceRaw = row.querySelector('[data-size-price]')?.value;
-      const oldRaw = row.querySelector('[data-size-old-price]')?.value;
-      if (!label) return;
+      const label = String(row.label || '').trim();
+      const priceRaw = row.price;
+      const oldRaw = row.oldPrice;
+      if (!label) return; // only save rows with a label
       const hasPrice = priceRaw !== '' && priceRaw !== null && priceRaw !== undefined && Number.isFinite(Number(priceRaw));
       const hasOld = oldRaw !== '' && oldRaw !== null && oldRaw !== undefined && Number.isFinite(Number(oldRaw));
       if (hasPrice && hasOld) items.push(label + '=' + Number(priceRaw) + '|' + Number(oldRaw));
@@ -343,6 +366,17 @@
     const hidden = $('p_sizes');
     if (!hidden) return;
     hidden.value = JSON.stringify(collectSizeItems());
+  }
+
+  function addSizeRow() {
+    const wrap = $('sizesEditor');
+    if (!wrap) return;
+    // preserve current in-progress values (including rows without label)
+    const current = readSizeRows();
+    current.push({ label: '', price: '', oldPrice: '' });
+    renderSizeRows(current);
+    const last = wrap.querySelector('.size-row:last-child input[data-size-label]');
+    if (last) last.focus();
   }
 
   function openProductModal(productId = null) {
@@ -826,14 +860,7 @@
     $('closeProductModal').addEventListener('click', closeProductModal);
     $('cancelProductBtn').addEventListener('click', closeProductModal);
     const addSizeRowBtn = $('addSizeRowBtn');
-    if (addSizeRowBtn) addSizeRowBtn.addEventListener('click', () => {
-      const wrap = $('sizesEditor'); if (!wrap) return;
-      const current = collectSizeItems();
-      current.push({ label: '', price: '', oldPrice: '' });
-      renderSizeRows(current);
-      const last = wrap.querySelector('.size-row:last-child input[data-size-label]');
-      if (last) last.focus();
-    });
+    if (addSizeRowBtn) addSizeRowBtn.addEventListener('click', addSizeRow);
     const clearSizeRowsBtn = $('clearSizeRowsBtn');
     if (clearSizeRowsBtn) clearSizeRowsBtn.addEventListener('click', () => { renderSizeRows([]); });
     $('productForm').addEventListener('submit', saveProduct);
