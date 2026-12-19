@@ -121,7 +121,12 @@
       .order('created_at', { ascending: false });
     if (error) { console.warn('Products load skipped:', error?.message); return; }
     if (Array.isArray(data)) {
-      PRODUCTS = data.map(normalizeProduct);
+      const normalized = data.map(normalizeProduct).filter(p => p && p.name);
+      if (normalized.length > 0) {
+        PRODUCTS = normalized;
+      } else {
+        console.info('Supabase products table is empty; keeping local defaults.');
+      }
     }
   }
 

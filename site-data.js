@@ -102,3 +102,10 @@ const PRODUCTS = [
     type: "mattress"
   }
 ];
+
+
+// Expose globals for the storefront script (works with file:// and simple hosting)
+if (typeof window !== 'undefined') {
+  window.SITE_CONFIG = SITE_CONFIG;
+  window.PRODUCTS = PRODUCTS;
+}
