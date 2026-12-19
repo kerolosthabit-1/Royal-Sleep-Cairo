@@ -3,12 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <meta name="description" content="رويال سليب - مراتب ومفروشات فاخرة مصممة لتمنحك نومًا ملكيًا. خامات مستوردة، راحة طبية، وضمان 10 سنوات." />
   <title>رويال سليب | نومٌ يليق بالملوك</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20260419-2" />
 </head>
 <body>
   <!-- Top Bar -->
@@ -785,10 +788,19 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+  <script>
+  // clear old cached service workers (if any) to avoid stale app shell
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); }).catch(function(){});
+  }
+  if (window.caches && caches.keys) {
+    caches.keys().then(function(keys){ keys.forEach(function(k){ caches.delete(k); }); }).catch(function(){});
+  }
+</script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js"></script>
-  <script src="site-data.js"></script>
-  <script src="script.js"></script>
+  <script src="supabase-config.js?v=20260419-2"></script>
+  <script src="site-data.js?v=20260419-2"></script>
+  <script src="script.js?v=20260419-2"></script>
 </body>
 </html>
 
