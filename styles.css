@@ -1195,10 +1195,13 @@ textarea:focus-visible {
 
 .product-tagline {
   font-size: 14px;
-  line-height: 1.8;
+  line-height: 1.9;
   color: var(--ink-muted);
   margin-bottom: 16px;
   min-height: 44px;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .product-meta {

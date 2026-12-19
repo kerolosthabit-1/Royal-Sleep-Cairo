@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=20260419-2" />
+  <link rel="stylesheet" href="admin.css?v=20260419-3" />
 </head>
 <body>
   <div class="admin-shell">
@@ -252,9 +252,9 @@
             <span class="field-label">اسم التصنيف الظاهر</span>
             <input class="field-input" name="category_label" id="p_category_label" placeholder="مثال: سوست متصلة" />
           </label>
-          <label class="field full">
-            <span class="field-label">وصف قصير</span>
-            <input class="field-input" name="tagline" id="p_tagline" placeholder="وصف بسيط يظهر تحت اسم المنتج" />
+                    <label class="field full">
+            <span class="field-label">وصف المنتج</span>
+            <textarea class="field-input field-textarea" name="tagline" id="p_tagline" rows="6" placeholder="اكتب وصف المنتج هنا... (ممكن سطرين أو أكثر)" style="min-height:140px;resize:vertical;line-height:1.9;"></textarea>
           </label>
           <label class="field">
             <span class="field-label">السعر (ج.م) *</span>
@@ -376,7 +376,7 @@
   }
 </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=20260419-2"></script>
-  <script src="admin.js?v=20260419-2"></script>
+  <script src="supabase-config.js?v=20260419-3"></script>
+  <script src="admin.js?v=20260419-3"></script>
 </body>
 </html>
