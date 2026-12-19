@@ -121,12 +121,7 @@
       .order('created_at', { ascending: false });
     if (error) { console.warn('Products load skipped:', error?.message); return; }
     if (Array.isArray(data)) {
-      const normalized = data.map(normalizeProduct).filter(p => p && p.name);
-      if (normalized.length > 0) {
-        PRODUCTS = normalized;
-      } else {
-        console.info('Supabase products table is empty; keeping local defaults.');
-      }
+      PRODUCTS = data.map(normalizeProduct).filter(p => p && p.name);
     }
   }
 
@@ -358,7 +353,7 @@
   function renderProducts() {
     if (!productsGrid) return;
     if (!PRODUCTS.length) {
-      productsGrid.innerHTML = '<p class="empty-products">لا توجد منتجات حالياً. أضف منتجات من ملف site-data.js</p>';
+      productsGrid.innerHTML = '<p class="empty-products">لا توجد منتجات حالياً.</p>';
       return;
     }
     productsGrid.innerHTML = PRODUCTS.map(productCardHTML).join('');
@@ -416,7 +411,7 @@
       });
     });
 
-    $$('.product-add, .quick-add-btn', productsGrid).forEach((btn) => {
+    $('.product-add', productsGrid).forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         const id = btn.getAttribute('data-add');
