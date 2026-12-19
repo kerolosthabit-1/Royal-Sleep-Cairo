@@ -788,13 +788,21 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <!-- supabase disabled for local test -->
-  <!-- cfg disabled -->
+  <script>
+  // clear old cached service workers (if any) to avoid stale app shell
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); }).catch(function(){});
+  }
+  if (window.caches && caches.keys) {
+    caches.keys().then(function(keys){ keys.forEach(function(k){ caches.delete(k); }); }).catch(function(){});
+  }
+</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js?v=20260420-3"></script>
   <script src="site-data.js?v=20260420-3"></script>
   <script src="script.js?v=20260420-3"></script>
 </body>
 </html>
-
 
 
 
