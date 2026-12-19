@@ -335,7 +335,7 @@
         <div class="product-body">
           <p class="product-category">${esc(p.categoryLabel || '')}</p>
           <h3 class="product-name">${esc(p.name)}</h3>
-          <p class="product-tagline">${esc(p.tagline || '')}</p>
+          ${(() => { const t = String(p.tagline || '').trim(); const long = t.length > 90 || t.includes('\n'); if (!t) return '<p class="product-tagline"></p>'; return '<div class="product-tagline-wrap' + (long ? ' is-collapsed' : '') + '"><p class="product-tagline">' + esc(t) + '</p>' + (long ? '<button type="button" class="tagline-toggle" data-tagline-toggle aria-expanded="false">عرض المزيد</button>' : '') + '</div>'; })()}
           <div class="product-meta">
             <span class="product-price" id="price-${esc(p.id)}"><span class="price-prefix">${pricePrefix}</span> <strong class="price-amount">${formatPrice(displayPrice)}</strong> <span class="price-currency">${esc(CONFIG.currency || 'ج.م')}</span></span>
           </div>
@@ -348,6 +348,20 @@
           </div>
         </div>
       </article>`;
+  }
+
+  // tagline expand/collapse (delegated)
+  if (productsGrid && !productsGrid._taglineBound) {
+    productsGrid._taglineBound = true;
+    productsGrid.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-tagline-toggle]');
+      if (!btn || !productsGrid.contains(btn)) return;
+      const wrap = btn.closest('.product-tagline-wrap');
+      if (!wrap) return;
+      const collapsed = wrap.classList.toggle('is-collapsed');
+      btn.textContent = collapsed ? 'عرض المزيد' : 'عرض أقل';
+      btn.setAttribute('aria-expanded', String(!collapsed));
+    });
   }
 
   function renderProducts() {
