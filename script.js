@@ -325,11 +325,9 @@
              <button type="button" class="size-btn" data-size-for="${esc(p.id)}" data-size-value="${esc(v.label)}" data-size-price="${esc(String(v.price))}" data-size-old-price="${esc(v.oldPrice != null ? String(v.oldPrice) : '')}" aria-pressed="false">${esc(v.label)}</button>`).join('');
     const sizeSelect = hasVariants
       ? `<div class="product-size" data-size-group="${esc(p.id)}">
-           <span class="product-size-label">اختر المقاس</span>
            <div class="size-options" role="radiogroup" aria-label="اختر المقاس">
              ${sizeButtons}
            </div>
-           <p class="size-hint" id="sizeHint-${esc(p.id)}">السعر يتغير حسب المقاس</p>
          </div>`
       : `<div class="product-size product-size-empty"></div>`;
 
@@ -338,9 +336,6 @@
         <div class="product-media">
           ${badge}
           <img src="${esc(p.image)}" alt="${esc(p.name)} من ${esc(CONFIG.brandName)}" loading="lazy" decoding="async">
-          <div class="product-hover">
-            <button type="button" class="product-hover-btn quick-add-btn" data-add="${esc(p.id)}">إضافة سريعة للسلة</button>
-          </div>
         </div>
         <div class="product-body">
           <p class="product-category">${esc(p.categoryLabel || '')}</p>
@@ -348,7 +343,6 @@
           <p class="product-tagline">${esc(p.tagline || '')}</p>
           <div class="product-meta">
             <span class="product-price" id="price-${esc(p.id)}"><span class="price-prefix">${pricePrefix}</span> <strong class="price-amount">${formatPrice(displayPrice)}</strong> <span class="price-currency">${esc(CONFIG.currency || 'ج.م')}</span></span>
-            <span class="product-sizes">${hasVariants ? variants.length + ' مقاسات' : ''}</span>
           </div>
           <div class="product-actions">
             ${sizeSelect}
