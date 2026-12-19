@@ -27,8 +27,8 @@
     instagramUrl: "",
     tiktokUrl: ""
   };
-  let CONFIG = Object.assign({}, DEFAULT_CONFIG, window.SITE_CONFIG || {});
-  let PRODUCTS = Array.isArray(window.PRODUCTS) ? window.PRODUCTS.slice() : [];
+  let CONFIG = Object.assign({}, DEFAULT_CONFIG, (window.SITE_CONFIG || (typeof SITE_CONFIG !== 'undefined' ? SITE_CONFIG : null) || {}));
+  let PRODUCTS = Array.isArray(window.PRODUCTS) ? window.PRODUCTS.slice() : (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS) ? PRODUCTS.slice() : []);
 
   const $ = (id) => document.getElementById(id);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
