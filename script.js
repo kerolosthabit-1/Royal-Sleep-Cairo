@@ -27,8 +27,10 @@
     instagramUrl: "",
     tiktokUrl: ""
   };
-  let CONFIG = Object.assign({}, DEFAULT_CONFIG, (window.SITE_CONFIG || (typeof SITE_CONFIG !== 'undefined' ? SITE_CONFIG : null) || {}));
-  let PRODUCTS = Array.isArray(window.PRODUCTS) ? window.PRODUCTS.slice() : (typeof PRODUCTS !== 'undefined' && Array.isArray(PRODUCTS) ? PRODUCTS.slice() : []);
+  const _existingConfig = (() => { try { return (0, eval)("typeof SITE_CONFIG !== 'undefined' ? SITE_CONFIG : undefined"); } catch { return undefined; } })();
+  const _existingProducts = (() => { try { return (0, eval)("typeof PRODUCTS !== 'undefined' ? PRODUCTS : undefined"); } catch { return undefined; } })();
+  let CONFIG = Object.assign({}, DEFAULT_CONFIG, window.SITE_CONFIG || _existingConfig || {});
+  let PRODUCTS = Array.isArray(window.PRODUCTS) ? window.PRODUCTS.slice() : (Array.isArray(_existingProducts) ? _existingProducts.slice() : []);
 
   const $ = (id) => document.getElementById(id);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
