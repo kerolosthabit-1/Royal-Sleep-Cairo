@@ -1,0 +1,420 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <title>لوحة التحكم | رويال سليب</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css?v=20260420-5" />
+</head>
+<body>
+  <div class="admin-shell">
+    <!-- Sidebar / Top -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="sidebar-mark" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="38" height="38" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M32 6l6.2 12.6L52 20.7l-10 9.8 2.4 13.8L32 37.8 19.6 44.3 22 30.5 12 20.7l13.8-2.1L32 6z" stroke="#C8A96A" stroke-width="1.4" fill="none"/>
+            <path d="M14 50h36" stroke="#C8A96A" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <p class="sidebar-brand-name">رويال سليب</p>
+          <p class="sidebar-brand-sub">لوحة التحكم</p>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <button class="nav-item active" data-tab="products">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 7l-8-4-8 4m16 0-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+          <span>المنتجات</span>
+        </button>
+        <button class="nav-item" data-tab="orders">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 7V6a6 6 0 1 1 12 0v1"/><path d="M3 7h18l-1 14H4L3 7z"/></svg>
+          <span>الطلبات</span>
+          <span class="nav-badge" id="ordersBadge" style="display:none">0</span>
+        </button>
+        <button class="nav-item" data-tab="settings">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1 1 0 0 0 .2 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.8.2 1 1 0 0 0-.2.6V21a2 2 0 0 1-4 0v-.1a1 1 0 0 0-1.8-.2 1 1 0 0 0-1.8.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0-.2-1.8 1 1 0 0 0-.6-.2H3a2 2 0 0 1 0-4h.1a1 1 0 0 0 .2-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.8-.2 1 1 0 0 0 .2-.6V3a2 2 0 0 1 4 0v.1a1 1 0 0 0 1.8.2 1 1 0 0 0 1.8-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0 .2 1.8 1 1 0 0 0 .6.2H21a2 2 0 0 1 0 4h-.1a1 1 0 0 0-.2.6z"/></svg>
+          <span>إعدادات الموقع</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <a class="sidebar-link" href="index.html" target="_blank">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>
+          <span>فتح الموقع</span>
+        </a>
+        <button class="sidebar-link danger" id="logoutBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+          <span>تسجيل الخروج</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main">
+      <header class="main-header">
+        <div>
+          <p class="main-eyebrow">رويال سليب</p>
+          <h1 class="main-title" id="pageTitle">المنتجات</h1>
+        </div>
+        <div class="main-header-actions" id="headerActions">
+          <button class="btn btn-primary" id="addProductBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg>
+            <span>إضافة منتج</span>
+          </button>
+        </div>
+      </header>
+
+      <div id="adminAlert" class="alert" style="display:none"></div>
+
+      <!-- Products Tab -->
+      <section class="tab-panel active" id="tab-products">
+        <div class="panel-toolbar">
+          <div class="search-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input type="text" id="productSearch" class="search-input" placeholder="ابحث عن منتج..." />
+          </div>
+          <div class="toolbar-note" id="productsCount">0 منتج</div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>المنتج</th>
+                <th>التصنيف</th>
+                <th>السعر</th>
+                <th>العرض</th>
+                <th>الحالة</th>
+                <th>إجراءات</th>
+              </tr>
+            </thead>
+            <tbody id="productsTableBody">
+              <tr><td colspan="6" class="table-empty">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Orders Tab -->
+      <section class="tab-panel" id="tab-orders">
+        <div class="panel-toolbar" style="gap:10px;flex-wrap:wrap;">
+          <div class="toolbar-note">إدارة طلبات العملاء</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select class="field-input" id="ordersFilterStatus" style="width:auto;min-width:150px;">
+              <option value="all">كل الحالات</option>
+              <option value="new">جديد</option>
+              <option value="confirmed">مؤكد</option>
+              <option value="shipped">تم الشحن</option>
+              <option value="delivered">تم التسليم</option>
+              <option value="cancelled">ملغي</option>
+            </select>
+            <button class="btn btn-light" id="exportOrdersBtn" type="button">تصدير CSV</button>
+            <button class="btn btn-light" id="refreshOrdersBtn">تحديث</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="dashboardStats" style="margin-bottom:16px;">
+          <div class="stat-card"><div class="stat-label">الطلبات</div><div class="stat-value" id="statOrders">0</div></div>
+          <div class="stat-card"><div class="stat-label">طلبات جديدة</div><div class="stat-value" id="statNewOrders">0</div></div>
+          <div class="stat-card"><div class="stat-label">إجمالي المبيعات</div><div class="stat-value" id="statSales">0</div></div>
+          <div class="stat-card"><div class="stat-label">منتجات مفعلة</div><div class="stat-value" id="statProducts">0</div></div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>التاريخ</th>
+                <th>العميل</th>
+                <th>الهاتف</th>
+                <th>المدينة</th>
+                <th>الإجمالي</th>
+                <th>الحالة</th>
+                <th>تفاصيل</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody">
+              <tr><td colspan="7" class="table-empty">جاري التحميل...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Settings Tab -->
+      <section class="tab-panel" id="tab-settings">
+        <form class="settings-form" id="settingsForm">
+          <div class="settings-card">
+            <h2 class="settings-card-title">بيانات التواصل</h2>
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">اسم البراند</span>
+                <input class="field-input" name="brand_name" type="text" />
+              </label>
+              <label class="field">
+                <span class="field-label">رقم الهاتف (ظاهر)</span>
+                <input class="field-input" name="phone_display" type="text" placeholder="01000000000" />
+              </label>
+              <label class="field">
+                <span class="field-label">رقم الهاتف (للاتصال tel)</span>
+                <input class="field-input" name="phone_tel" type="text" placeholder="01000000000" />
+              </label>
+              <label class="field">
+                <span class="field-label">رقم واتساب للاستفسارات (بدون +)</span>
+                <input class="field-input" name="whatsapp_inquiry" type="text" placeholder="201000000000" />
+              </label>
+              <label class="field">
+                <span class="field-label">رقم واتساب الظاهر</span>
+                <input class="field-input" name="whatsapp_display" type="text" placeholder="01000000000" />
+              </label>
+              <label class="field">
+                <span class="field-label">البريد الإلكتروني</span>
+                <input class="field-input" name="email" type="email" />
+              </label>
+              <label class="field full">
+                <span class="field-label">العنوان / المدينة</span>
+                <input class="field-input" name="address" type="text" />
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h2 class="settings-card-title">نصوص الموقع</h2>
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">سطر الإعلان (الشريط العلوي)</span>
+                <input class="field-input" name="announcement_text" type="text" placeholder="شحن مجاني على المراتب" />
+              </label>
+              <label class="field">
+                <span class="field-label">نص الضمان</span>
+                <input class="field-input" name="warranty_text" type="text" placeholder="ضمان 10 سنوات" />
+              </label>
+              <label class="field full">
+                <span class="field-label">عنوان الهيرو الرئيسي</span>
+                <input class="field-input" name="hero_title" type="text" />
+              </label>
+              <label class="field full">
+                <span class="field-label">وصف الهيرو</span>
+                <textarea class="field-input field-textarea" name="hero_subtitle" rows="3"></textarea>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-card">
+            <h2 class="settings-card-title">السوشيال ميديا</h2>
+            <div class="form-grid">
+              <label class="field">
+                <span class="field-label">فيسبوك</span>
+                <input class="field-input" name="facebook_url" type="url" placeholder="https://facebook.com/..." />
+              </label>
+              <label class="field">
+                <span class="field-label">انستجرام</span>
+                <input class="field-input" name="instagram_url" type="url" placeholder="https://instagram.com/..." />
+              </label>
+              <label class="field">
+                <span class="field-label">تيك توك</span>
+                <input class="field-input" name="tiktok_url" type="url" placeholder="https://tiktok.com/@..." />
+              </label>
+              <label class="field">
+                <span class="field-label">العملة</span>
+                <input class="field-input" name="currency" type="text" placeholder="ج.م" />
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-actions">
+            <button type="submit" class="btn btn-primary" id="saveSettingsBtn">حفظ إعدادات الموقع</button>
+            <span class="form-note" id="settingsNote"></span>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Product Modal -->
+  <div class="modal-overlay" id="productModal">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <p class="modal-eyebrow">المنتج</p>
+          <h2 class="modal-title" id="productModalTitle">إضافة منتج</h2>
+        </div>
+        <button class="icon-btn" id="closeProductModal" aria-label="إغلاق">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <form id="productForm" class="modal-body">
+        <input type="hidden" name="id" id="productId" />
+        <div class="form-grid">
+          <label class="field full">
+            <span class="field-label">اسم المنتج *</span>
+            <input class="field-input" name="name" id="p_name" required placeholder="مثال: مرتبة فوتينا بيلوتوب" />
+          </label>
+          <label class="field">
+            <span class="field-label">التصنيف *</span>
+            <select class="field-input" name="category" id="p_category">
+              <option value="connected">سوست متصلة</option>
+              <option value="pocket">سوست منفصلة</option>
+              <option value="medical">مراتب طبية</option>
+              <option value="pillows">مخدات</option>
+              <option value="bedding">مفروشات</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">اسم التصنيف الظاهر</span>
+            <input class="field-input" name="category_label" id="p_category_label" placeholder="مثال: سوست متصلة" />
+          </label>
+                    <label class="field full">
+            <span class="field-label">وصف المنتج</span>
+            <textarea class="field-input field-textarea" name="tagline" id="p_tagline" rows="6" placeholder="اكتب وصف المنتج هنا... (ممكن سطرين أو أكثر)" style="min-height:140px;resize:vertical;line-height:1.9;"></textarea>
+          </label>
+          <label class="field">
+            <span class="field-label">السعر (ج.م) *</span>
+            <input class="field-input" name="price" id="p_price" type="number" min="0" step="0.01" required placeholder="0" />
+          </label>
+          <label class="field">
+            <span class="field-label">السعر قبل الخصم (اختياري)</span>
+            <input class="field-input" name="old_price" id="p_old_price" type="number" min="0" step="0.01" placeholder="اتركه فاضي لو مفيش عرض" />
+          </label>
+          <div class="field full">
+            <span class="field-label">مقاسات المنتج والأسعار</span>
+            <p class="field-hint" style="margin:0 0 8px;color:#6c655c;font-size:12px;">أضف كل مقاس وسعره. العميل هيضغط على زر المقاس والسعر هيتغير تلقائيًا.</p>
+            <div id="sizesEditor" class="sizes-editor"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+              <button type="button" class="btn btn-light" id="addSizeRowBtn">+ إضافة مقاس</button>
+              <button type="button" class="btn btn-light" id="clearSizeRowsBtn" style="background:#fff;">مسح المقاسات</button>
+            </div>
+            <input type="hidden" name="sizes" id="p_sizes" />
+          </div>
+          <label class="field">
+            <span class="field-label">شارة (اختياري)</span>
+            <input class="field-input" name="badge" id="p_badge" placeholder="مثال: الأكثر مبيعًا / عرض / جديد" />
+          </label>
+          <label class="field">
+            <span class="field-label">ترتيب الظهور</span>
+            <input class="field-input" name="sort_order" id="p_sort_order" type="number" value="100" />
+          </label>
+          <label class="field">
+            <span class="field-label">حالة المخزون</span>
+            <select class="field-input" id="p_stock_status">
+              <option value="in_stock">متوفر</option>
+              <option value="out_of_stock">غير متاح</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">الحالة</span>
+            <select class="field-input" name="is_active" id="p_is_active">
+              <option value="true">ظاهر على الموقع</option>
+              <option value="false">مخفي</option>
+            </select>
+          </label>
+
+                    <div class="field full">
+            <span class="field-label">صور وفيديوهات المنتج</span>
+            <p class="field-hint" style="margin:0 0 8px;color:#6c655c;font-size:12px;">أول صورة هتكون صورة الغلاف. تقدر ترفع صور كتير وفيديو.</p>
+            <div id="mediaGallery" class="media-gallery"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center;">
+              <label class="btn btn-light" for="imageFileInput" style="cursor:pointer;">
+                <span>+ رفع صور/فيديو</span>
+              </label>
+              <input type="file" id="imageFileInput" accept="image/*,video/mp4,video/webm,video/ogg" multiple style="display:none" />
+              <button type="button" class="btn btn-light" id="addMediaUrlBtn" style="background:#fff;">+ إضافة رابط</button>
+              <span class="upload-status" id="uploadStatus"></span>
+            </div>
+            <div id="mediaUrlRow" style="display:none;margin-top:10px;gap:8px;align-items:flex-end;flex-wrap:wrap;">
+              <label class="field" style="flex:1;min-width:220px;margin:0;">
+                <span class="field-label">رابط صورة/فيديو</span>
+                <input class="field-input" id="mediaUrlInput" placeholder="https://..." />
+              </label>
+              <label class="field" style="width:160px;margin:0;">
+                <span class="field-label">النوع</span>
+                <select class="field-input field-select" id="mediaUrlType">
+                  <option value="auto">تلقائي</option>
+                  <option value="image">صورة</option>
+                  <option value="video">فيديو</option>
+                </select>
+              </label>
+              <button type="button" class="btn btn-primary" id="confirmMediaUrlBtn" style="padding:12px 14px;">إضافة</button>
+            </div>
+            <input type="hidden" name="image_url" id="p_image_url" />
+            <input type="hidden" name="gallery_json" id="p_gallery_json" />
+            <input type="hidden" name="video_url" id="p_video_url" />
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="submit" class="btn btn-primary" id="saveProductBtn">حفظ المنتج</button>
+          <button type="button" class="btn btn-light" id="cancelProductBtn">إلغاء</button>
+          <button type="button" class="btn btn-light" id="duplicateProductBtn" style="display:none">نسخ المنتج</button>
+          <button type="button" class="btn btn-danger-soft" id="deleteProductBtn" style="display:none">حذف المنتج</button>
+        </div>
+        <p class="form-note" id="productFormNote"></p>
+      </form>
+    </div>
+  </div>
+
+  <!-- Order Details Modal -->
+  <div class="modal-overlay" id="orderModal">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <div>
+          <p class="modal-eyebrow">تفاصيل الطلب</p>
+          <h2 class="modal-title">طلب #<span id="orderIdLabel"></span></h2>
+        </div>
+        <button class="icon-btn" id="closeOrderModal" aria-label="إغلاق">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="modal-body" id="orderDetailsBody"></div>
+    </div>
+  </div>
+
+  <!-- Login Overlay -->
+  <div class="login-overlay" id="loginOverlay">
+    <div class="login-card">
+      <div class="login-brand">
+        <svg viewBox="0 0 64 64" width="48" height="48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M32 6l6.2 12.6L52 20.7l-10 9.8 2.4 13.8L32 37.8 19.6 44.3 22 30.5 12 20.7l13.8-2.1L32 6z" stroke="#C8A96A" stroke-width="1.4" fill="none"/>
+          <path d="M14 50h36" stroke="#C8A96A" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+        <h2 class="login-title">لوحة تحكم رويال سليب</h2>
+        <p class="login-sub">سجل الدخول لإدارة المنتجات والطلبات وإعدادات الموقع</p>
+      </div>
+      <form id="loginForm" class="login-form">
+        <label class="field">
+          <span class="field-label">البريد الإلكتروني</span>
+          <input class="field-input" type="email" name="email" required placeholder="admin@example.com" autocomplete="username" />
+        </label>
+        <label class="field">
+          <span class="field-label">كلمة المرور</span>
+          <input class="field-input" type="password" name="password" required placeholder="••••••••" autocomplete="current-password" />
+        </label>
+        <button type="submit" class="btn btn-primary btn-full" id="loginBtn">تسجيل الدخول</button>
+        <p class="form-note" id="loginNote"></p>
+      </form>
+      <p class="login-hint">يتم إنشاء حساب الأدمن من داخل Supabase (Authentication &gt; Users).</p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+  // clear old cached service workers (if any) to avoid stale app shell
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.getRegistrations().then(function(rs){ rs.forEach(function(r){ r.unregister(); }); }).catch(function(){});
+  }
+  if (window.caches && caches.keys) {
+    caches.keys().then(function(keys){ keys.forEach(function(k){ caches.delete(k); }); }).catch(function(){});
+  }
+</script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-config.js?v=20260420-5"></script>
+  <script src="admin.js?v=20260420-5"></script>
+</body>
+</html>
