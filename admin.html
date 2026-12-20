@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=20260420-3" />
+  <link rel="stylesheet" href="admin.css?v=20260420-4" />
 </head>
 <body>
   <div class="admin-shell">
@@ -105,8 +105,28 @@
 
       <!-- Orders Tab -->
       <section class="tab-panel" id="tab-orders">
-        <div class="panel-toolbar">
-          <div class="toolbar-note">أحدث الطلبات تظهر أولاً</div>
+        <div class="panel-toolbar" style="gap:10px;flex-wrap:wrap;">
+          <div class="toolbar-note">إدارة طلبات العملاء</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select class="field-input" id="ordersFilterStatus" style="width:auto;min-width:150px;">
+              <option value="all">كل الحالات</option>
+              <option value="new">جديد</option>
+              <option value="confirmed">مؤكد</option>
+              <option value="shipped">تم الشحن</option>
+              <option value="delivered">تم التسليم</option>
+              <option value="cancelled">ملغي</option>
+            </select>
+            <button class="btn btn-light" id="exportOrdersBtn" type="button">تصدير CSV</button>
+            <button class="btn btn-light" id="refreshOrdersBtn">تحديث</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="dashboardStats" style="margin-bottom:16px;">
+          <div class="stat-card"><div class="stat-label">الطلبات</div><div class="stat-value" id="statOrders">0</div></div>
+          <div class="stat-card"><div class="stat-label">طلبات جديدة</div><div class="stat-value" id="statNewOrders">0</div></div>
+          <div class="stat-card"><div class="stat-label">إجمالي المبيعات</div><div class="stat-value" id="statSales">0</div></div>
+          <div class="stat-card"><div class="stat-label">منتجات مفعلة</div><div class="stat-value" id="statProducts">0</div></div>
+        </div>
           <button class="btn btn-light" id="refreshOrdersBtn">تحديث</button>
         </div>
         <div class="table-wrap">
@@ -283,6 +303,13 @@
             <input class="field-input" name="sort_order" id="p_sort_order" type="number" value="100" />
           </label>
           <label class="field">
+            <span class="field-label">حالة المخزون</span>
+            <select class="field-input" id="p_stock_status">
+              <option value="in_stock">متوفر</option>
+              <option value="out_of_stock">غير متاح</option>
+            </select>
+          </label>
+          <label class="field">
             <span class="field-label">الحالة</span>
             <select class="field-input" name="is_active" id="p_is_active">
               <option value="true">ظاهر على الموقع</option>
@@ -326,6 +353,7 @@
         <div class="modal-actions">
           <button type="submit" class="btn btn-primary" id="saveProductBtn">حفظ المنتج</button>
           <button type="button" class="btn btn-light" id="cancelProductBtn">إلغاء</button>
+          <button type="button" class="btn btn-light" id="duplicateProductBtn" style="display:none">نسخ المنتج</button>
           <button type="button" class="btn btn-danger-soft" id="deleteProductBtn" style="display:none">حذف المنتج</button>
         </div>
         <p class="form-note" id="productFormNote"></p>
@@ -388,7 +416,7 @@
   }
 </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=20260420-3"></script>
-  <script src="admin.js?v=20260420-3"></script>
+  <script src="supabase-config.js?v=20260420-4"></script>
+  <script src="admin.js?v=20260420-4"></script>
 </body>
 </html>

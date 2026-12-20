@@ -159,3 +159,13 @@ create policy "Admin update product images" on storage.objects
 drop policy if exists "Admin delete product images" on storage.objects;
 create policy "Admin delete product images" on storage.objects
   for delete using (bucket_id = 'product-images' and auth.role() = 'authenticated');
+
+-- Migration for existing installs
+alter table public.products add column if not exists stock_status text not null default 'in_stock';
+
+-- Notes (apply in Supabase Dashboard as needed)
+-- 1) Run the migration lines above on existing projects (ALTER TABLE ... ADD COLUMN IF NOT EXISTS ...).
+-- 2) Keep products/images public-read as configured if storefront is public.
+-- 3) Orders INSERT is public by policy (storefront checkout). For stronger anti-spam, add CAPTCHA/Edge Function validation.
+-- 4) Review Storage bucket "product-images" is Public and policies match your workflow.
+-- 5) Rate limit hint: enforce CAPTCHA/rate limits at edge/proxy for anonymous inserts if spam appears.

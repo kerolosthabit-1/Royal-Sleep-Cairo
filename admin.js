@@ -142,6 +142,7 @@
       sizes: Array.isArray(row.sizes) ? row.sizes : [],
       sort_order: Number(row.sort_order || 100),
       is_active: row.is_active !== false,
+      stock_status: row.stock_status || 'in_stock',
     };
   }
 
@@ -209,6 +210,7 @@
     }
     state.products = (data || []).map(normalizeProduct);
     renderProducts();
+    renderDashboardStats();
   }
 
   function renderProducts() {
@@ -224,7 +226,7 @@
     $('productsCount').textContent = state.products.length + ' منتج';
 
     if (!list.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="table-empty">لا توجد منتجات. اضغط "إضافة منتج" لبدء إضافة أول منتج.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="6" class="table-empty">لا توجد منتجات. اضغط "إضافة منتج" لإضافة أول منتج.</td></tr>';
       return;
     }
 
@@ -235,12 +237,16 @@
       const status = p.is_active
         ? '<span class="badge badge-green">ظاهر</span>'
         : '<span class="badge badge-gray">مخفي</span>';
+      const stock = (p.stock_status === 'out_of_stock')
+        ? '<span class="badge badge-red" style="margin-inline-start:6px">غير متاح</span>'
+        : '<span class="badge" style="margin-inline-start:6px;background:#eef6ef;color:#2f6a3a">متوفر</span>';
       const oldPrice = p.old_price ? `<span class="price-old">${fmtMoney(p.old_price)}</span>` : '';
       const hasOffer = p.old_price && Number(p.old_price) > Number(p.price);
-      const offerBadge = hasOffer ? '<span class="badge badge-gold">عرض</span>' : '<span style="color:#999">—</span>';
+      const offerBadge = hasOffer ? '<span class="badge badge-gold">عرض</span>' : '<span style="color:#999">-</span>';
+      const draggable = !q;
 
       return `
-        <tr>
+        <tr data-product-row="${esc(p.id)}" draggable="${draggable ? 'true' : 'false'}" title="${draggable ? 'اسحب لإعادة الترتيب' : ''}">
           <td>
             <div class="product-cell">
               ${img}
@@ -253,7 +259,7 @@
           <td>${esc(p.category_label || getCategoryLabel(p.category))}</td>
           <td><span class="price-main">${fmtMoney(p.price)}</span>${oldPrice}</td>
           <td>${offerBadge}</td>
-          <td>${status}</td>
+          <td>${status}${stock}</td>
           <td>
             <div class="actions">
               <button class="action-btn" data-edit-product="${esc(p.id)}">تعديل</button>
@@ -269,6 +275,54 @@
     $$('.action-btn[data-toggle-product]').forEach(btn => {
       btn.addEventListener('click', () => toggleProductActive(btn.getAttribute('data-toggle-product')));
     });
+
+    // Drag/drop reorder (only when not filtering)
+    if (!q) bindProductDragReorder();
+  }
+
+  let dragProductId = null;
+  function bindProductDragReorder(){
+    const tbody = $('productsTableBody');
+    $$('#productsTableBody tr[data-product-row]').forEach(row => {
+      row.addEventListener('dragstart', (e) => {
+        dragProductId = row.getAttribute('data-product-row');
+        row.style.opacity = '0.45';
+        try { e.dataTransfer.effectAllowed = 'move'; } catch {}
+      });
+      row.addEventListener('dragend', () => { row.style.opacity = ''; dragProductId = null; });
+      row.addEventListener('dragover', (e) => { e.preventDefault(); try { e.dataTransfer.dropEffect='move'; } catch {} });
+      row.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        const toId = row.getAttribute('data-product-row');
+        const fromId = dragProductId;
+        if (!fromId || !toId || fromId === toId) return;
+        const ids = state.products.map(p=>p.id);
+        const from = ids.indexOf(fromId);
+        const to = ids.indexOf(toId);
+        if (from < 0 || to < 0) return;
+        const [moved] = state.products.splice(from, 1);
+        state.products.splice(to, 0, moved);
+        // reassign sort_order
+        state.products.forEach((p, idx) => { p.sort_order = (idx + 1) * 10; });
+        renderProducts();
+        await persistProductsOrder();
+      });
+    });
+  }
+
+  async function persistProductsOrder(){
+    try {
+      const updates = state.products.map((p, idx) => ({ id: p.id, sort_order: (idx+1)*10 }));
+      // update sequentially to avoid API limits; small list
+      for (const u of updates) {
+        const { error } = await state.supabase.from('products').update({ sort_order: u.sort_order }).eq('id', u.id);
+        if (error) throw error;
+      }
+      showToast('تم حفظ ترتيب المنتجات');
+    } catch (err) {
+      console.error(err);
+      showToast('تعذر حفظ ترتيب المنتجات');
+    }
   }
 
   function normalizeSizeItems(rawSizes) {
@@ -459,8 +513,9 @@
     renderMediaGallery();
   }
 
+  let galleryDragIndex=null;
   function renderMediaGallery() {
-    const wrap = $('mediaGallery');
+    const wrap = $('mediaGallery') || $('productMediaGallery');
     if (!wrap) return;
     const items = getGalleryItems();
     if (!items.length) {
@@ -518,6 +573,7 @@
       sizes: collectSizeItems(),
       badge: $('p_badge').value.trim(),
       sort_order: parseInt($('p_sort_order').value || '100', 10),
+      stock_status: ($('p_stock_status') ? $('p_stock_status').value : 'in_stock'),
       is_active: $('p_is_active').value === 'true',
       image_url: $('p_image_url').value.trim(),
       gallery: getGalleryItems(),
@@ -545,8 +601,8 @@
 
       let { error } = await savePayload(payload);
       // Backward compatibility if DB migration (gallery/video_url) not run yet
-      if (error && /gallery|video_url|column/i.test(error.message || '') && (payload.gallery || payload.video_url !== undefined)) {
-        const { gallery, video_url, ...legacy } = payload;
+      if (error && /gallery|video_url|stock_status|column/i.test(error.message || '') && (payload.gallery || payload.video_url !== undefined || payload.stock_status !== undefined)) {
+        const { gallery, video_url, stock_status, ...legacy } = payload;
         ({ error } = await savePayload(legacy));
       }
       if (error) throw error;
@@ -559,6 +615,23 @@
     } finally {
       btn.disabled = false;
     }
+  }
+
+  async function duplicateCurrentProduct(){
+    const p = state.products.find(x => x.id === state.editingProductId);
+    if (!p) return;
+    if (!confirm('إنشاء نسخة من هذا المنتج؟')) return;
+    const payload = collectProductForm();
+    payload.name = (payload.name || p.name || 'منتج') + ' - نسخة';
+    payload.is_active = false;
+    const btn = $('duplicateProductBtn'); if (btn) btn.disabled = true;
+    setNote('productFormNote', 'جاري نسخ المنتج...');
+    const { error } = await state.supabase.from('products').insert(payload);
+    if (btn) btn.disabled = false;
+    if (error) { setNote('productFormNote', 'تعذر النسخ: ' + error.message, 'error'); return; }
+    setNote('productFormNote', 'تم إنشاء نسخة (مخفية).', 'success');
+    closeProductModal();
+    await loadProducts();
   }
 
   async function deleteProduct() {
@@ -602,10 +675,11 @@
   // -----------------------------
   // Image / video upload (multi)
   // -----------------------------
+  async function optimizeImageFile(file){ if(!(file.type||'').startsWith('image/')) return file; if(file.size < 350*1024) return file; try { const bitmap=await createImageBitmap(file); const maxDim=1600; const scale=Math.min(1,maxDim/Math.max(bitmap.width,bitmap.height)); const w=Math.max(1,Math.round(bitmap.width*scale)); const h=Math.max(1,Math.round(bitmap.height*scale)); const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h; canvas.getContext('2d').drawImage(bitmap,0,0,w,h); const blob=await new Promise(r=>canvas.toBlob(r,'image/webp',0.82)); if(!blob || blob.size >= file.size*0.95) return file; return new File([blob], (file.name||'image').replace(/\.[^.]+$/,'')+'.webp', {type:'image/webp', lastModified:Date.now()}); } catch { return file; } }
   async function uploadProductMedia(files) {
     const list = Array.from(files || []);
     if (!list.length) return;
-    const status = $('uploadStatus');
+    const status = $('uploadStatus') || $('uploadNote');
     const bucket = cfg.storageBucket || 'product-images';
     let ok = 0; let fail = 0;
     const items = getGalleryItems();
@@ -615,10 +689,15 @@
       status.textContent = 'جاري رفع ' + (idx + 1) + '/' + list.length + '...';
       status.className = 'upload-status';
       try {
-        const ext = (file.name.split('.').pop() || (file.type.startsWith('video/') ? 'mp4' : 'jpg')).toLowerCase().replace(/[^a-z0-9]/g, '');
+        // isVideo computed above
+        const max = isVideo ? 40*1024*1024 : 8*1024*1024;
+        if (file.size > max) throw new Error(isVideo ? 'video-too-large' : 'image-too-large');
+        let uploadFile = file;
+        if (!isVideo) { status.textContent = 'جاري تحسين الصورة ' + (idx + 1) + '/' + list.length + '...'; uploadFile = await optimizeImageFile(file); }
+        const ext = ((uploadFile.name||file.name).split('.').pop() || (isVideo ? 'mp4' : 'jpg')).toLowerCase().replace(/[^a-z0-9]/g, '') || (isVideo ? 'mp4' : 'webp');
         const safeName = Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
         const path = 'products/' + safeName;
-        const { error: uploadError } = await state.supabase.storage.from(bucket).upload(path, file, { cacheControl: '3600', upsert: false });
+        const { error: uploadError } = await state.supabase.storage.from(bucket).upload(path, uploadFile, { cacheControl: '3600', upsert: false, contentType: uploadFile.type || undefined });
         if (uploadError) throw uploadError;
         const { data } = state.supabase.storage.from(bucket).getPublicUrl(path);
         const isVideo = (file.type || '').startsWith('video/') || /\.(mp4|webm|ogg)$/i.test(file.name || '');
@@ -652,6 +731,7 @@
     state.orders = data || [];
     renderOrders();
     updateOrdersBadge();
+    renderDashboardStats();
   }
 
   function statusLabel(status) {
@@ -665,6 +745,38 @@
     return map[status] || [status || '-', 'badge-gray'];
   }
 
+  function getFilteredOrders(){ 
+    const f = ($('ordersFilterStatus') && $('ordersFilterStatus').value) || 'all';
+    return (state.orders||[]).filter(o => f==='all' ? true : (o.status||'new')===f);
+  }
+  function renderDashboardStats(){
+    const orders = state.orders || [];
+    const newCount = orders.filter(o => (o.status||'new') === 'new').length;
+    const sales = orders.filter(o => o.status !== 'cancelled').reduce((sum,o)=> sum + (Number(o.total)||0), 0);
+    const activeProducts = (state.products||[]).filter(p => p.is_active !== false).length;
+    const set=(id,v)=>{ const el=$(id); if(el) el.textContent = v; };
+    set('statOrders', String(orders.length));
+    set('statNewOrders', String(newCount));
+    set('statSales', fmtMoney(sales));
+    set('statProducts', String(activeProducts));
+  }
+  function exportOrdersCsv(){
+    const rows = getFilteredOrders();
+    const header = ['order_id','date','customer_name','phone','city','address','status','total','items'];
+    const escCsv = (v)=> '"' + String(v ?? '').replace(/"/g,'""').replace(/\n/g,' ') + '"';
+    const lines = [header.join(',')];
+    rows.forEach(o => {
+      const items = Array.isArray(o.items) ? o.items.map(i => (i.name||'') + (i.size?(' ['+i.size+']'):'') + ' x' + (i.qty||1)).join(' | ') : '';
+      lines.push([o.id,o.created_at,o.customer_name,o.phone,o.city,o.address,o.status,o.total,items].map(escCsv).join(','));
+    });
+    const blob = new Blob(['\ufeff' + lines.join('\n')], {type:'text/csv;charset=utf-8;'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'orders-' + new Date().toISOString().slice(0,10) + '.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>{ try{ URL.revokeObjectURL(a.href); }catch{} }, 1000);
+  }
+
   function updateOrdersBadge() {
     const count = state.orders.filter(o => o.status === 'new').length;
     const badge = $('ordersBadge');
@@ -674,23 +786,25 @@
 
   function renderOrders() {
     const tbody = $('ordersTableBody');
-    if (!state.orders.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="table-empty">لا توجد طلبات حتى الآن.</td></tr>';
+    const list = getFilteredOrders();
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="table-empty">لا توجد طلبات مطابقة.</td></tr>';
       return;
     }
-    tbody.innerHTML = state.orders.map(o => {
+    tbody.innerHTML = list.map(o => {
       const [label, cls] = statusLabel(o.status);
-      const shortId = String(o.id || '').slice(0, 8);
+      const shortId = String(o.id || '').slice(0, 8).toUpperCase();
+      const itemsCount = Array.isArray(o.items) ? o.items.reduce((s,i)=>s + Number(i.qty||0), 0) : 0;
       return `
         <tr>
           <td>${esc(fmtDate(o.created_at))}</td>
           <td>
             <div style="font-weight:700;color:var(--ink)">${esc(o.customer_name || '-')}</div>
-            <div style="font-size:12px;color:var(--ink-muted)">#${esc(shortId)}</div>
+            <div style="font-size:12px;color:var(--ink-muted)"><span class="order-id-badge">#${esc(shortId)}</span></div>
           </td>
           <td dir="ltr" style="text-align:right">${esc(o.phone || '-')}</td>
           <td>${esc(o.city || '-')}</td>
-          <td><span class="price-main">${fmtMoney(o.total)}</span></td>
+          <td><span class="price-main">${fmtMoney(o.total)}</span> <span style="color:#999;font-size:11px">(${itemsCount})</span></td>
           <td><span class="badge ${cls}">${label}</span></td>
           <td><button class="action-btn" data-view-order="${esc(o.id)}">عرض</button></td>
         </tr>`;
@@ -957,14 +1071,18 @@
       $('mediaUrlInput').value = '';
       const row = $('mediaUrlRow'); if (row) row.style.display = 'none';
     });
-    $('productImageFile').addEventListener('change', (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (file) uploadProductImage(file);
+    const _imgIn = $('imageFileInput') || $('productImageFile') || $('p_image_file');
+    if (_imgIn) _imgIn.addEventListener('change', async (e) => {
+      const files = Array.from((e.target.files) || []);
+      if (files.length) await uploadProductMedia(files);
       e.target.value = '';
     });
 
     // Orders
     $('refreshOrdersBtn').addEventListener('click', loadOrders);
+    const of=$('ordersFilterStatus'); if(of) of.addEventListener('change', renderOrders);
+    const ex=$('exportOrdersBtn'); if(ex) ex.addEventListener('click', exportOrdersCsv);
+    const dup=$('duplicateProductBtn'); if(dup) dup.addEventListener('click', duplicateCurrentProduct);
     $('closeOrderModal').addEventListener('click', closeOrderModal);
 
     // Settings

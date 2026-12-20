@@ -11,7 +11,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20260420-3" />
+  <link rel="stylesheet" href="styles.css?v=20260420-4" />
+  <meta property="og:title" content="رويال سليب | مراتب فاخرة في مصر">
+  <meta property="og:description" content="مراتب فاخرة بتصنيع مصري وجودة عالية. اطلب من الموقع بسهولة مع توصيل لكل المحافظات.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_EG">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FurnitureStore","name":"رويال سليب","url":"https://kerolosthabit-1.github.io/Royal-Sleep-Cairo/index.html","telephone":"+20 100 000 0000","address":{"@type":"PostalAddress","addressLocality":"القاهرة","addressCountry":"EG"},"sameAs":[]}</script>
 </head>
 <body>
   <!-- Top Bar -->
@@ -282,11 +288,25 @@
           <p class="eyebrow reveal"><span class="eyebrow-line"></span><span>مختارات المراتب</span></p>
           <h2 class="section-title reveal">اختر المرتبة التي <span class="title-italic">تشبهك</span></h2>
         </div>
-        <div class="filter-tabs reveal" role="tablist" aria-label="تصنيفات المراتب">
-          <button class="filter-tab active" role="tab" aria-selected="true" data-filter="all">الكل</button>
-          <button class="filter-tab" role="tab" aria-selected="false" data-filter="connected">سوست متصلة</button>
-          <button class="filter-tab" role="tab" aria-selected="false" data-filter="pocket">سوست منفصلة</button>
-          <button class="filter-tab" role="tab" aria-selected="false" data-filter="medical">مراتب طبية</button>
+                <div class="products-controls reveal">
+          <div class="filter-tabs" role="tablist" aria-label="تصفية المراتب">
+            <button class="filter-tab active" role="tab" aria-selected="true" data-filter="all">الكل</button>
+            <button class="filter-tab" role="tab" aria-selected="false" data-filter="connected">سوست متصلة</button>
+            <button class="filter-tab" role="tab" aria-selected="false" data-filter="pocket">سوست منفصلة</button>
+            <button class="filter-tab" role="tab" aria-selected="false" data-filter="medical">مراتب طبية</button>
+          </div>
+          <div class="products-tools">
+            <label class="search-field" aria-label="بحث عن منتج">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="productSearch" type="search" placeholder="ابحث عن مرتبة..." />
+            </label>
+            <select id="productSort" class="sort-select" aria-label="ترتيب المنتجات">
+              <option value="featured">الترتيب: المميز</option>
+              <option value="price_asc">السعر: الأقل للأعلى</option>
+              <option value="price_desc">السعر: الأعلى للأقل</option>
+              <option value="name">الاسم</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -624,6 +644,23 @@
       </div>
     </div>
   </section>
+  <!-- FAQ -->
+  <section class="section section-faq" id="faq">
+    <div class="container">
+      <div class="section-head section-head-center">
+        <p class="eyebrow reveal"><span class="eyebrow-line"></span><span>أسئلة شائعة</span><span class="eyebrow-line"></span></p>
+        <h2 class="section-title reveal">إجابات سريعة <span class="title-italic">قبل الطلب</span></h2>
+      </div>
+      <div class="faq-list reveal">
+        <details class="faq-item"><summary>هل الشحن متاح لكل المحافظات؟</summary><p>نعم، نوفر الشحن لكل المحافظات. يتم تأكيد موعد ومصاريف الشحن حسب المنطقة بعد الطلب.</p></details>
+        <details class="faq-item"><summary>هل الطلب يتم من خلال واتساب؟</summary><p>لا. الطلب يتم من داخل الموقع عبر السلة وإتمام الطلب. واتساب مخصص للاستفسارات فقط.</p></details>
+        <details class="faq-item"><summary>ما طريقة الدفع المتاحة؟</summary><p>الدفع عند الاستلام أو حسب ما يتم الاتفاق عليه عند تأكيد الطلب.</p></details>
+        <details class="faq-item"><summary>هل يوجد ضمان؟</summary><p>نعم، المراتب تأتي بضمان 10 سنوات ضد عيوب الصناعة وفق سياسة رويال سليب.</p></details>
+        <details class="faq-item"><summary>كيف أختار المقاس المناسب؟</summary><p>اختر المقاس من الأزرار الموجودة تحت كل منتج، وسيظهر السعر الخاص بالمقاس المختار قبل الإضافة للسلة.</p></details>
+      </div>
+    </div>
+  </section>
+
   <!-- Footer -->
   <footer class="footer">
     <div class="container footer-inner">
@@ -725,7 +762,8 @@
           <span>الإجمالي</span>
           <span class="cart-total" id="cartTotal">0 ج.م</span>
         </div>
-        <p class="cart-shipping-note" id="cartShippingNote">يتم تأكيد تفاصيل الشحن والدفع بعد استلام الطلب.</p>
+        <p class="cart-shipping-note" id="cartShippingNote">يتم تأكيد تفاصيل الشحن والدفع عند استلام الطلب.</p>
+        <p class="cart-shipping-note" id="checkoutShippingHint">الشحن يتم حسب المحافظة ويتم تأكيده معك قبل التنفيذ.</p>
         <button class="btn btn-primary btn-full" id="checkoutBtn">إتمام الطلب</button>
         <button class="btn btn-outline btn-full cart-continue" id="cartContinue">متابعة التسوق</button>
       </div>
@@ -746,6 +784,7 @@
       </div>
       <div class="checkout-layout">
         <form class="checkout-form" id="checkoutForm" novalidate>
+          <input type="text" name="company_website" id="checkoutHoney" autocomplete="off" tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;opacity:0;height:0;width:0;">
           <div class="form-row">
             <label class="field">
               <span class="field-label">الاسم بالكامل</span>
@@ -757,8 +796,12 @@
             </label>
           </div>
           <label class="field">
-            <span class="field-label">المحافظة / المدينة</span>
-            <input class="field-input" type="text" name="city" required placeholder="مثال: القاهرة">
+            <span class="field-label">المحافظة</span>
+            <select class="field-input" name="city" id="checkoutCity" required>
+              <option value="">اختر المحافظة</option>
+              <option>القاهرة</option><option>الجيزة</option><option>الإسكندرية</option><option>الدقهلية</option><option>الشرقية</option><option>الغربية</option><option>المنوفية</option><option>القليوبية</option><option>البحيرة</option><option>كفر الشيخ</option><option>دمياط</option><option>بورسعيد</option><option>الإسماعيلية</option><option>السويس</option><option>الفيوم</option><option>بني سويف</option><option>المنيا</option><option>أسيوط</option><option>سوهاج</option><option>قنا</option><option>الأقصر</option><option>أسوان</option><option>البحر الأحمر</option><option>مطروح</option><option>شمال سيناء</option><option>جنوب سيناء</option><option>الوادي الجديد</option>
+              <option value="other">محافظة أخرى</option>
+            </select>
           </label>
           <label class="field">
             <span class="field-label">العنوان بالتفصيل</span>
@@ -786,6 +829,41 @@
     </div>
   </div>
 
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox" aria-hidden="true">
+    <div class="lightbox-dialog" role="dialog" aria-modal="true" aria-label="عرض الوسائط">
+      <button class="lightbox-close" id="lightboxClose" aria-label="إغلاق">×</button>
+      <button class="lightbox-nav prev" id="lightboxPrev" aria-label="السابق">&#10094;</button>
+      <figure class="lightbox-figure">
+        <div class="lightbox-media" id="lightboxMedia"></div>
+        <figcaption class="lightbox-caption" id="lightboxCaption"></figcaption>
+      </figure>
+      <button class="lightbox-nav next" id="lightboxNext" aria-label="التالي">&#10095;</button>
+    </div>
+  </div>
+
+  <!-- Product details modal -->
+  <div class="product-modal" id="productModal" aria-hidden="true">
+    <div class="product-modal-dialog" role="dialog" aria-modal="true" aria-label="تفاصيل المنتج">
+      <button class="product-modal-close" id="productModalClose" aria-label="إغلاق">×</button>
+      <div class="product-modal-grid">
+        <div class="product-modal-media" id="productModalMedia"></div>
+        <div class="product-modal-body" id="productModalBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating actions -->
+  <div class="floating-actions" id="floatingActions" aria-label="تواصل سريع">
+    <a class="float-btn float-whatsapp" id="floatWhatsapp" href="https://wa.me/201000000000" target="_blank" rel="noopener" aria-label="استفسار واتساب">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5z"/></svg>
+      <span>واتساب</span>
+    </a>
+    <a class="float-btn float-call" id="floatCall" href="tel:01000000000" aria-label="اتصال">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.15 12.81 19.79 19.79 0 0 1 1.11 4.14 2 2 0 0 1 3.09 2h3a2 2 0 0 1 2 1.72c.13 1 .37 1.98.72 2.92a2 2 0 0 1-.45 2.11L7.09 10a16 16 0 0 0 6.91 6.91l1.27-1.27a2 2 0 0 1 2.11-.45c.94.35 1.92.59 2.92.72A2 2 0 0 1 22 17.92z"/></svg>
+    </a>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script>
@@ -798,9 +876,9 @@
   }
 </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=20260420-3"></script>
-  <script src="site-data.js?v=20260420-3"></script>
-  <script src="script.js?v=20260420-3"></script>
+  <script src="supabase-config.js?v=20260420-4"></script>
+  <script src="site-data.js?v=20260420-4"></script>
+  <script src="script.js?v=20260420-4"></script>
 </body>
 </html>
 
