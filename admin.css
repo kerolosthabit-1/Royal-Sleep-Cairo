@@ -658,6 +658,44 @@ select.field-input {
   min-width: 150px;
 }
 
+/* Order status management */
+.quick-status {
+  display: block;
+  margin-top: 8px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #DAD2C8;
+  border-radius: 8px;
+  background: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--ink-soft);
+  max-width: 150px;
+}
+.order-status-presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.status-preset {
+  border: 1px solid #DAD2C8;
+  background: #fff;
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.status-preset:hover { border-color: var(--gold); }
+.status-preset.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+.order-admin-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.order-admin-actions .btn { flex: 1 1 200px; }
+
 /* Login */
 .login-overlay {
   position: fixed;

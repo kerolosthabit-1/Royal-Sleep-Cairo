@@ -62,6 +62,325 @@
   }
 
   // -----------------------------
+  // Customer order tracking + wishlist
+  // -----------------------------
+  const MY_ORDERS_KEY = 'rs_my_orders_v1';
+  const WISHLIST_KEY = 'rs_wishlist_v1';
+  const trackOverlay = $('trackOverlay');
+  const wishlistOverlay = $('wishlistOverlay');
+
+  function safeRead(key, fallback) {
+    try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
+  }
+  function safeWrite(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
+  let myOrders = (() => { const v = safeRead(MY_ORDERS_KEY, []); return Array.isArray(v) ? v : []; })();
+  let wishlist = (() => { const v = safeRead(WISHLIST_KEY, []); return Array.isArray(v) ? v : []; })();
+
+  const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+  const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+  function toLatinDigits(value) {
+    return String(value ?? '').replace(/[٠-٩]/g, (d) => String(AR_DIGITS.indexOf(d))).replace(/[۰-۹]/g, (d) => String(FA_DIGITS.indexOf(d)));
+  }
+  function cleanPhone(value) { return toLatinDigits(value).replace(/\D/g, ''); }
+  function orderCode(id) { return String(id || '').replace(/-/g, '').slice(0, 8).toUpperCase(); }
+  function fmtDateSimple(iso) {
+    if (!iso) return '-';
+    try { return new Date(iso).toLocaleDateString('ar-EG', { dateStyle: 'medium' }); } catch { return String(iso); }
+  }
+
+  const STATUS_META = {
+    new:       { label: 'جديد',       hint: 'استلمنا طلبك وسنتواصل معك لتأكيد التفاصيل.', tone: 'gold' },
+    confirmed: { label: 'تم التأكيد', hint: 'تم تأكيد طلبك وجاري تجهيزه.', tone: 'blue' },
+    shipped:   { label: 'تم الشحن',   hint: 'تم شحن طلبك وهو في طريقه إليك.', tone: 'blue' },
+    delivered: { label: 'تم التسليم', hint: 'تم تسليم الطلب. شكراً لتعاملك مع رويال سليب.', tone: 'green' },
+    cancelled: { label: 'ملغي',       hint: 'تم إلغاء الطلب. تواصل معنا إذا كنت بحاجة إلى مساعدة.', tone: 'red' }
+  };
+  function statusMeta(status) { return STATUS_META[status] || { label: status || 'قيد المراجعة', hint: 'جاري مراجعة طلبك.', tone: 'gray' }; }
+
+  const TRACK_STEPS = [
+    { key: 'new',       label: 'استلام الطلب', hint: 'استلمنا طلبك بنجاح' },
+    { key: 'confirmed', label: 'تأكيد الطلب', hint: 'تم تأكيده وجاري التجهيز' },
+    { key: 'shipped',   label: 'شحن الطلب',   hint: 'خرج الطلب للتوصيل' },
+    { key: 'delivered', label: 'التسليم',     hint: 'وصل الطلب إليك' }
+  ];
+  function renderTimeline(status) {
+    if (status === 'cancelled') {
+      return '<div class="track-cancelled"><strong>تم إلغاء هذا الطلب</strong><span>' + esc(statusMeta(status).hint) + '</span></div>';
+    }
+    const order = TRACK_STEPS.map(s => s.key);
+    const idx = Math.max(0, order.indexOf(status));
+    return '<ol class="track-timeline">' + TRACK_STEPS.map((s, i) => {
+      const state = i < idx ? 'done' : (i === idx ? 'current' : 'pending');
+      return '<li class="track-step ' + state + '">'
+        + '<span class="track-step-dot">' + (i < idx ? '✓' : String(i + 1)) + '</span>'
+        + '<span class="track-step-text"><strong>' + esc(s.label) + '</strong><small>' + esc(s.hint) + '</small></span>'
+        + '</li>';
+    }).join('') + '</ol>';
+  }
+
+  function whatsappInquiryLink(text) {
+    const num = cleanPhone(CONFIG.whatsappInquiry) || '201000000000';
+    return 'https://wa.me/' + num + (text ? '?text=' + encodeURIComponent(text) : '');
+  }
+
+  async function copyText(text) {
+    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+    } catch { return false; }
+  }
+
+  function rememberPlacedOrder(info) {
+    if (!info || !info.id) return;
+    const entry = {
+      id: String(info.id), code: orderCode(info.id), phone: String(info.phone || ''),
+      total: Number(info.total) || 0, name: String(info.name || ''),
+      createdAt: info.createdAt || new Date().toISOString(), status: info.status || 'new'
+    };
+    myOrders = [entry, ...myOrders.filter(o => o.id !== entry.id)].slice(0, 20);
+    safeWrite(MY_ORDERS_KEY, myOrders);
+    renderMyOrders();
+  }
+
+  let rpcTrackSupported = null;
+
+  async function lookupOrder(code, phone) {
+    if (!supabase) return { ok: false, error: 'no-supabase' };
+    const codeClean = String(code || '').trim().toUpperCase().replace(/\s+/g, '');
+    const phoneDigits = cleanPhone(phone);
+    if (!codeClean || !phoneDigits) return { ok: false, error: 'missing' };
+
+    // 1) Secure path: SECURITY DEFINER function (requires the tracking migration in supabase-setup.sql)
+    if (rpcTrackSupported !== false) {
+      try {
+        const { data, error } = await supabase.rpc('track_order', { p_code: codeClean, p_phone: phoneDigits });
+        if (!error) {
+          rpcTrackSupported = true;
+          if (Array.isArray(data) && data.length) return { ok: true, order: data[0], source: 'rpc' };
+        } else if (/PGRST202|could not find|does not exist|404/i.test(String(error.message || ''))) {
+          rpcTrackSupported = false;
+        }
+      } catch (_) { rpcTrackSupported = false; }
+    }
+
+    // 2) Fallback: filtered direct read (works when public read of orders is enabled)
+    try {
+      let query = supabase.from('orders').select('*');
+      if (codeClean.length >= 32) query = query.eq('id', codeClean);
+      else query = query.order('created_at', { ascending: false }).limit(300);
+      const { data, error } = await query;
+      if (error) return { ok: false, error: error.message || 'lookup-error' };
+      const rows = Array.isArray(data) ? data : [];
+      const match = rows.find(o => {
+        const sameCode = codeClean.length >= 32
+          ? String(o.id || '').toUpperCase() === codeClean
+          : (orderCode(o.id) === codeClean || String(o.order_code || '').toUpperCase() === codeClean);
+        return sameCode && cleanPhone(o.phone) === phoneDigits;
+      });
+      if (match) return { ok: true, order: match, source: 'direct' };
+      return { ok: false, error: 'not-found' };
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  }
+
+  function renderTrackResult(o) {
+    const box = $('trackResult');
+    if (!box) return;
+    if (!o) { box.hidden = true; box.innerHTML = ''; return; }
+    const meta = statusMeta(o.status);
+    const items = Array.isArray(o.items) ? o.items : [];
+    const itemsHtml = items.length ? items.map(i =>
+      '<div class="track-item-row"><span>' + esc(i.name || 'منتج') + (i.size ? ' <small>(' + esc(i.size) + ')</small>' : '') + ' × ' + Number(i.qty || 1) + '</span><span>' + money((Number(i.price) || 0) * (Number(i.qty) || 1)) + '</span></div>'
+    ).join('') : '<div class="track-item-row"><span>تفاصيل الطلب</span><span>' + money(o.total) + '</span></div>';
+    const extra = [];
+    if (o.shipping_company) extra.push('<div><span>شركة الشحن</span><strong>' + esc(o.shipping_company) + '</strong></div>');
+    if (o.tracking_number) extra.push('<div><span>رقم التتبع</span><strong dir="ltr">' + esc(o.tracking_number) + '</strong></div>');
+    if (o.estimated_delivery) extra.push('<div><span>موعد التوصيل المتوقع</span><strong>' + esc(fmtDateSimple(o.estimated_delivery)) + '</strong></div>');
+    if (o.status_note) extra.push('<div class="track-status-note"><span>ملاحظة من رويال سليب</span><strong>' + esc(o.status_note) + '</strong></div>');
+    box.innerHTML = ''
+      + '<div class="track-card">'
+      +   '<div class="track-card-head">'
+      +     '<div><span class="track-card-label">رقم الطلب</span><strong class="track-card-code" dir="ltr">' + esc(orderCode(o.id)) + '</strong></div>'
+      +     '<span class="track-status-badge tone-' + esc(meta.tone) + '">' + esc(meta.label) + '</span>'
+      +   '</div>'
+      +   '<p class="track-card-date">تاريخ الطلب: ' + esc(fmtDateSimple(o.created_at)) + '</p>'
+      +   renderTimeline(o.status)
+      +   '<div class="track-items">' + itemsHtml + '</div>'
+      +   '<div class="track-total"><span>الإجمالي</span><strong>' + money(o.total) + '</strong></div>'
+      +   (extra.length ? '<div class="track-extra">' + extra.join('') + '</div>' : '')
+      +   '<div class="track-actions">'
+      +     '<button type="button" class="btn btn-outline" id="copyTrackCodeBtn">نسخ رقم الطلب</button>'
+      +     '<a class="btn btn-primary" href="' + esc(whatsappInquiryLink('استفسار عن الطلب رقم ' + orderCode(o.id))) + '" target="_blank" rel="noopener">استفسار عن الطلب</a>'
+      +   '</div>'
+      + '</div>';
+    box.hidden = false;
+    const copyBtn = $('copyTrackCodeBtn');
+    if (copyBtn) copyBtn.addEventListener('click', async () => {
+      const ok = await copyText(orderCode(o.id));
+      showToast(ok ? 'تم نسخ رقم الطلب' : 'تعذر النسخ، انسخ الرقم يدوياً');
+    });
+  }
+
+  function renderMyOrders() {
+    const block = $('myOrdersBlock');
+    const list = $('myOrdersList');
+    if (!block || !list) return;
+    if (!myOrders.length) { block.hidden = true; list.innerHTML = ''; return; }
+    block.hidden = false;
+    list.innerHTML = myOrders.map((o, i) => {
+      const meta = statusMeta(o.status);
+      return '<button type="button" class="my-order-row" data-track-saved="' + i + '">'
+        + '<span class="my-order-code" dir="ltr">#' + esc(o.code || orderCode(o.id)) + '</span>'
+        + '<span class="my-order-date">' + esc(fmtDateSimple(o.createdAt || o.created_at)) + '</span>'
+        + '<span class="my-order-status">' + esc(meta.label) + '</span>'
+        + '</button>';
+    }).join('');
+    $$('[data-track-saved]', list).forEach(btn => {
+      btn.addEventListener('click', () => {
+        const o = myOrders[Number(btn.getAttribute('data-track-saved'))];
+        if (!o) return;
+        const idField = $('trackOrderId'); const phoneField = $('trackPhone');
+        if (idField) idField.value = o.code || orderCode(o.id);
+        if (phoneField) phoneField.value = o.phone || '';
+        runTrack();
+      });
+    });
+  }
+
+  async function refreshMyOrders(showFeedback) {
+    if (!supabase || !myOrders.length) { renderMyOrders(); return; }
+    const btn = $('refreshMyOrdersBtn');
+    if (btn) btn.disabled = true;
+    const checks = myOrders.map(async (o) => {
+      const res = await lookupOrder(o.code || orderCode(o.id), o.phone);
+      if (res.ok && res.order) {
+        o.status = res.order.status || o.status;
+        o.liveStatus = true;
+        if (res.order.created_at) o.createdAt = res.order.created_at;
+      } else if (res.ok === false) {
+        o.liveStatus = false;
+      }
+    });
+    await Promise.all(checks);
+    safeWrite(MY_ORDERS_KEY, myOrders);
+    renderMyOrders();
+    if (btn) btn.disabled = false;
+    if (showFeedback) showToast('تم تحديث حالات طلباتك');
+  }
+
+  function anyModalOpen() {
+    return ['cartOverlay', 'checkoutOverlay', 'trackOverlay', 'wishlistOverlay', 'lightbox', 'productModal']
+      .some(id => { const el = $(id); return el && (el.classList.contains('open') || el.classList.contains('is-open')); });
+  }
+  function openTrack(prefillCode, prefillPhone) {
+    if (!trackOverlay) return;
+    const idField = $('trackOrderId'); const phoneField = $('trackPhone');
+    if (idField) idField.value = prefillCode || '';
+    if (phoneField) phoneField.value = prefillPhone || '';
+    const note = $('trackNote');
+    if (note) { note.textContent = 'أدخل رقم الطلب ورقم الهاتف لمعرفة آخر حالة لطلبك.'; note.className = 'form-note'; }
+    renderTrackResult(null);
+    renderMyOrders();
+    trackOverlay.classList.add('open');
+    trackOverlay.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+    if (idField) setTimeout(() => idField.focus(), 80);
+    refreshMyOrders(false);
+    clearInterval(openTrack._timer);
+    openTrack._timer = setInterval(() => { if (trackOverlay.classList.contains('open')) refreshMyOrders(false); }, 30000);
+  }
+  function closeTrack() {
+    if (!trackOverlay) return;
+    trackOverlay.classList.remove('open');
+    trackOverlay.setAttribute('aria-hidden', 'true');
+    clearInterval(openTrack._timer);
+    if (!anyModalOpen()) document.body.classList.remove('modal-open');
+  }
+  async function runTrack() {
+    const note = $('trackNote');
+    const code = ($('trackOrderId') || {}).value || '';
+    const phone = ($('trackPhone') || {}).value || '';
+    if (!String(code).trim() || cleanPhone(phone).length < 8) {
+      if (note) { note.textContent = 'من فضلك أدخل رقم الطلب ورقم هاتف صحيح.'; note.className = 'form-note error'; }
+      return;
+    }
+    const btn = $('trackSubmitBtn');
+    if (btn) btn.disabled = true;
+    if (note) { note.textContent = 'جاري البحث عن طلبك...'; note.className = 'form-note'; }
+    const res = await lookupOrder(code, phone);
+    if (res.ok && res.order) {
+      renderTrackResult(res.order);
+      if (note) { note.textContent = 'هذه آخر حالة لطلبك. يتم التحديث تلقائياً طوال فترة فتح النافذة.'; note.className = 'form-note success'; }
+      rememberPlacedOrder({ id: res.order.id, phone: phone, total: res.order.total, name: res.order.customer_name, createdAt: res.order.created_at, status: res.order.status });
+    } else {
+      renderTrackResult(null);
+      const msg = res.error === 'not-found'
+        ? 'لم نجد طلباً بهذا الرقم ورقم الهاتف. تأكد من رقم الطلب أو تواصل معنا.'
+        : (res.error === 'no-supabase' ? 'النظام غير متصل حالياً. تواصل معنا عبر واتساب.' : 'تعذر جلب حالة الطلب الآن. حاول مرة أخرى أو تواصل معنا.');
+      if (note) { note.textContent = msg; note.className = 'form-note error'; }
+    }
+    if (btn) btn.disabled = false;
+  }
+
+  function updateWishlistCount() {
+    const el = $('wishlistCount');
+    if (el) el.textContent = String(wishlist.length);
+  }
+  function toggleWishlist(id) {
+    if (!id) return;
+    const i = wishlist.indexOf(id);
+    if (i >= 0) { wishlist.splice(i, 1); showToast('تمت الإزالة من المفضلة'); }
+    else { wishlist.push(id); showToast('تمت الإضافة إلى المفضلة'); }
+    safeWrite(WISHLIST_KEY, wishlist);
+    updateWishlistCount();
+    $$('[data-fav-id]').forEach(btn => {
+      const on = wishlist.indexOf(btn.getAttribute('data-fav-id')) >= 0;
+      btn.classList.toggle('is-fav', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if (wishlistOverlay && wishlistOverlay.classList.contains('open')) renderWishlist();
+  }
+  function renderWishlist() {
+    const body = $('wishlistBody');
+    if (!body) return;
+    const items = wishlist.map(id => PRODUCTS.find(p => p.id === id)).filter(Boolean);
+    if (!items.length) {
+      body.innerHTML = '<p class="wishlist-empty">لم تضف أي منتج للمفضلة بعد. اضغط على القلب بجانب المنتج لحفظه.</p>';
+      return;
+    }
+    body.innerHTML = items.map(p => {
+      const out = String(p.stockStatus || 'in_stock') === 'out_of_stock';
+      return '<div class="wishlist-row">'
+        + '<img src="' + esc(p.image || '') + '" alt="' + esc(p.name) + '" loading="lazy" />'
+        + '<div class="wishlist-row-info"><strong>' + esc(p.name) + '</strong><span>' + money(p.price) + '</span></div>'
+        + '<button type="button" class="btn btn-primary" data-wish-add="' + esc(p.id) + '"' + (out ? ' disabled' : '') + '>' + (out ? 'غير متاح' : 'أضف للسلة') + '</button>'
+        + '<button type="button" class="wishlist-remove" data-wish-remove="' + esc(p.id) + '" aria-label="إزالة">×</button>'
+        + '</div>';
+    }).join('');
+    $$('[data-wish-add]', body).forEach(btn => btn.addEventListener('click', () => {
+      const p = PRODUCTS.find(x => x.id === btn.getAttribute('data-wish-add'));
+      if (!p) return;
+      addToCart(p, '', Number(p.price) || 0);
+      showToast('تمت إضافة المنتج إلى السلة');
+    }));
+    $$('[data-wish-remove]', body).forEach(btn => btn.addEventListener('click', () => toggleWishlist(btn.getAttribute('data-wish-remove'))));
+  }
+  function openWishlist() {
+    if (!wishlistOverlay) return;
+    renderWishlist();
+    wishlistOverlay.classList.add('open');
+    wishlistOverlay.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+  }
+  function closeWishlist() {
+    if (!wishlistOverlay) return;
+    wishlistOverlay.classList.remove('open');
+    wishlistOverlay.setAttribute('aria-hidden', 'true');
+    if (!anyModalOpen()) document.body.classList.remove('modal-open');
+  }
+
+  // -----------------------------
   // Supabase (optional - online mode)
   // -----------------------------
   const sbCfg = window.SUPABASE_CONFIG || {};
@@ -440,6 +759,7 @@
       + '<article class="product-card reveal ' + (out ? 'is-out' : '') + '" data-category="' + esc(p.category || 'all') + '" data-id="' + esc(p.id) + '">'
       +   '<div class="product-media product-media-slider" data-media-slider data-active="0">'
       +     badge
+      +     '<button type="button" class="fav-btn' + (wishlist.indexOf(p.id) >= 0 ? ' is-fav' : '') + '" data-fav-id="' + esc(p.id) + '" aria-label="إضافة أو إزالة من المفضلة" aria-pressed="' + (wishlist.indexOf(p.id) >= 0 ? 'true' : 'false') + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg></button>'
       +     '<div class="media-slides">' + (slidesHtml || '<div class="media-slide is-active"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '"></div>') + '</div>'
       +     navHtml + dotsHtml
       +   '</div>'
@@ -597,6 +917,15 @@
   function bindProductActions() {
     if (!productsGrid) return;
     bindMediaSliders();
+    $$('[data-fav-id]', productsGrid).forEach((btn) => {
+      if (btn._favBound) return;
+      btn._favBound = true;
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleWishlist(btn.getAttribute('data-fav-id'));
+      });
+    });
     // size buttons (single-select per product) + price update
     $$('.size-btn[data-size-for]', productsGrid).forEach((btn) => {
       btn.addEventListener('click', (e) => {
@@ -891,6 +1220,7 @@
       return;
     }
     syncCheckoutSummary();
+    const successCard = $('orderSuccessCard'); if (successCard) successCard.hidden = true;
     if (checkoutOverlay) {
       checkoutOverlay.classList.add('open');
       checkoutOverlay.setAttribute('aria-hidden', 'false');
@@ -1080,21 +1410,25 @@
       if (result.ok) {
         try { localStorage.setItem(LAST_ORDER_KEY, String(Date.now())); } catch {}
         saveCustomerDetails(data);
-        const orderId = result.order && result.order.id ? String(result.order.id).slice(0,8).toUpperCase() : '';
-        checkoutNote.textContent = (orderId ? ('تم استلام طلبك بنجاح. رقم الطلب: ' + orderId + '. ') : 'تم استلام طلبك بنجاح. ') + 'سنتواصل معك لتأكيد التفاصيل.';
+        const rawId = result.order && result.order.id ? String(result.order.id) : '';
+        const orderId = orderCode(rawId);
+        checkoutNote.textContent = 'سنتواصل معك لتأكيد التفاصيل. يمكنك متابعة الطلب في أي وقت باستخدام رقم الطلب.';
         checkoutNote.className = 'form-note success';
+        const successCard = $('orderSuccessCard');
+        if (successCard) {
+          const codeEl = $('successOrderCode');
+          if (codeEl) codeEl.textContent = orderId || '—';
+          const waBtn = $('successWhatsappBtn');
+          if (waBtn) waBtn.href = whatsappInquiryLink('استفسار عن الطلب رقم ' + (orderId || rawId));
+          successCard.hidden = false;
+        }
+        rememberPlacedOrder({ id: rawId || newUuid(), phone: data.phone, total: cartTotal(), name: data.fullName, createdAt: new Date().toISOString(), status: 'new' });
         cart = [];
         saveCart();
         renderCart();
         checkoutForm.reset();
         prefillCheckoutForm();
         showToast(orderId ? ('تم إرسال الطلب #' + orderId) : 'تم إرسال الطلب بنجاح');
-        setTimeout(() => {
-          closeCheckout();
-          closeCart();
-          checkoutNote.textContent = '';
-          checkoutNote.className = 'form-note';
-        }, 2200);
       } else if (result.reason === 'no-supabase') {
         checkoutNote.textContent = 'النظام غير متصل حالياً. تواصل معنا هاتفياً لإتمام الطلب.';
         checkoutNote.className = 'form-note error';
@@ -1337,8 +1671,39 @@
       });
     }
 
+    // Order tracking modal
+    const trackTrigger = $('trackTrigger'); if (trackTrigger) trackTrigger.addEventListener('click', () => openTrack());
+    const footerTrack = $('footerTrackLink');
+    if (footerTrack) footerTrack.addEventListener('click', (e) => { e.preventDefault(); openTrack(); });
+    const trackClose = $('trackClose'); if (trackClose) trackClose.addEventListener('click', closeTrack);
+    if (trackOverlay) trackOverlay.addEventListener('click', (e) => { if (e.target === trackOverlay) closeTrack(); });
+    const trackForm = $('trackForm');
+    if (trackForm) trackForm.addEventListener('submit', (e) => { e.preventDefault(); runTrack(); });
+    const refreshSaved = $('refreshMyOrdersBtn');
+    if (refreshSaved) refreshSaved.addEventListener('click', () => refreshMyOrders(true));
+    const copyOrderBtn = $('copyOrderCodeBtn');
+    if (copyOrderBtn) copyOrderBtn.addEventListener('click', async () => {
+      const ok = await copyText(($('successOrderCode') || {}).textContent || '');
+      showToast(ok ? 'تم نسخ رقم الطلب' : 'تعذر النسخ، انسخ الرقم يدوياً');
+    });
+    const successTrack = $('successTrackBtn');
+    if (successTrack) successTrack.addEventListener('click', () => {
+      const code = ($('successOrderCode') || {}).textContent || '';
+      const phone = (checkoutForm && checkoutForm.elements.namedItem('phone')) ? checkoutForm.elements.namedItem('phone').value : '';
+      closeCheckout();
+      openTrack(code, phone);
+    });
+
+    // Wishlist modal
+    const wlTrigger = $('wishlistTrigger'); if (wlTrigger) wlTrigger.addEventListener('click', openWishlist);
+    const footerWl = $('footerWishlistLink');
+    if (footerWl) footerWl.addEventListener('click', (e) => { e.preventDefault(); openWishlist(); });
+    const wlClose = $('wishlistClose'); if (wlClose) wlClose.addEventListener('click', closeWishlist);
+    if (wishlistOverlay) wishlistOverlay.addEventListener('click', (e) => { if (e.target === wishlistOverlay) closeWishlist(); });
+    updateWishlistCount();
+
     document.addEventListener('keydown', function(e){
-      if(e.key==='Escape'){ closeLightbox(); closeProductModal(); }
+      if(e.key==='Escape'){ closeLightbox(); closeProductModal(); closeTrack(); closeWishlist(); }
       if($('lightbox') && $('lightbox').classList.contains('open')){
         if(e.key==='ArrowRight') stepLightbox(1);
         if(e.key==='ArrowLeft') stepLightbox(-1);
@@ -1396,6 +1761,11 @@
     } else {
       try { renderProducts(); applyProductSchema(); } catch (e) { console.error('Render failed', e); }
     }
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('track');
+      if (code) openTrack(code, params.get('phone') || '');
+    } catch (e) { console.warn('Track link param failed', e); }
   }
 
   if (document.readyState === 'loading') {

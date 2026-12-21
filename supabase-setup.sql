@@ -63,7 +63,13 @@ create table if not exists public.orders (
   items jsonb not null default '[]',
   total numeric(10,2) not null default 0,
   status text not null default 'new', -- new | confirmed | shipped | delivered | cancelled
-  created_at timestamptz not null default now()
+  order_code text, -- 8-char public tracking code
+  shipping_company text not null default '',
+  tracking_number text not null default '',
+  estimated_delivery date,
+  status_note text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
 
 -- 4) تفعيل RLS
@@ -185,3 +191,82 @@ on conflict (id) do update set public = true;
 -- 3) Orders INSERT is public by policy (storefront checkout). For stronger anti-spam, add CAPTCHA/Edge Function validation.
 -- 4) Review Storage bucket "product-images" is Public and policies match your workflow.
 -- 5) Rate limit hint: enforce CAPTCHA/rate limits at edge/proxy for anonymous inserts if spam appears.
+
+-- ============================================================
+-- 9) ORDER TRACKING UPGRADE  *** شغّل القسم ده مرة واحدة في SQL Editor ***
+--    بيضيف حقول التتبع + دالة آمنة تسمح للعميل يشوف طلبه فقط برقم الطلب + الهاتف
+-- ============================================================
+
+alter table public.orders add column if not exists updated_at timestamptz not null default now();
+alter table public.orders add column if not exists order_code text;
+alter table public.orders add column if not exists shipping_company text not null default '';
+alter table public.orders add column if not exists tracking_number text not null default '';
+alter table public.orders add column if not exists estimated_delivery date;
+alter table public.orders add column if not exists status_note text not null default '';
+
+-- رقم مختصر للطلب (يظهر للعميل ويُستخدم في التتبع)
+update public.orders
+set order_code = upper(left(replace(id::text, '-', ''), 8))
+where order_code is null or order_code = '';
+
+create unique index if not exists orders_order_code_uidx on public.orders (order_code);
+
+create or replace function public.set_order_code()
+returns trigger as $$
+begin
+  if new.order_code is null or new.order_code = '' then
+    new.order_code := upper(left(replace(new.id::text, '-', ''), 8));
+  end if;
+  return new;
+end;
+$$ language plpgsql;
+
+drop trigger if exists trg_orders_code on public.orders;
+create trigger trg_orders_code before insert on public.orders
+for each row execute function public.set_order_code();
+
+drop trigger if exists trg_orders_updated on public.orders;
+create trigger trg_orders_updated before update on public.orders
+for each row execute function public.set_updated_at();
+
+-- الدالة الآمنة: ترجع الطلب المطابق فقط (رقم الطلب + الهاتف)، بدون السماح بقراءة كل الطلبات
+create or replace function public.track_order(p_code text, p_phone text)
+returns table (
+  id uuid,
+  order_code text,
+  customer_name text,
+  city text,
+  address text,
+  items jsonb,
+  total numeric,
+  status text,
+  created_at timestamptz,
+  updated_at timestamptz,
+  shipping_company text,
+  tracking_number text,
+  estimated_delivery date,
+  status_note text
+)
+language sql
+security definer
+set search_path = public, pg_temp
+as $$
+  select o.id, o.order_code, o.customer_name, o.city, o.address, o.items, o.total, o.status,
+         o.created_at, o.updated_at, o.shipping_company, o.tracking_number,
+         o.estimated_delivery, o.status_note
+  from public.orders o
+  where (
+      upper(coalesce(o.order_code, '')) = upper(trim(coalesce(p_code, '')))
+      or replace(o.id::text, '-', '') = replace(trim(coalesce(p_code, '')), '-', '')
+    )
+    and regexp_replace(o.phone, '[^0-9]', '', 'g') = regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g')
+  limit 1;
+$$;
+
+revoke all on function public.track_order(text, text) from public;
+grant execute on function public.track_order(text, text) to anon, authenticated;
+
+-- ملاحظة: لا تضف policy قراءة عامة على جدول orders.
+-- التتبع يتم فقط عبر الدالة track_order above، والعميل يحتاج رقم الطلب + رقم الهاتف.
+-- لو عندك policy قديمة بقراءة كل الطلبات احذفها:
+-- drop policy if exists "Public read orders" on public.orders;

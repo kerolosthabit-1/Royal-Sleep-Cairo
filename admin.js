@@ -30,6 +30,15 @@
     showToast._t = setTimeout(() => el.classList.remove('show'), 2600);
   }
 
+  async function copyToClipboard(text) {
+    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok;
+    } catch { return false; }
+  }
+
   function showAlert(msg, type = 'info') {
     const el = $('adminAlert');
     if (!el) return;
@@ -680,9 +689,17 @@
     badge.style.display = count > 0 ? '' : 'none';
   }
 
+  function orderCode(id) { return String(id || '').replace(/-/g, '').slice(0, 8).toUpperCase(); }
+
   function filteredOrders() {
     const f = $('ordersFilterStatus') ? $('ordersFilterStatus').value : 'all';
-    return f === 'all' ? state.orders : state.orders.filter(o => o.status === f);
+    const term = ($('orderSearch') ? $('orderSearch').value : '').trim().toLowerCase();
+    return state.orders.filter(o => {
+      if (f !== 'all' && o.status !== f) return false;
+      if (!term) return true;
+      return [o.customer_name, o.phone, o.city, orderCode(o.id), String(o.id)]
+        .some(v => String(v || '').toLowerCase().includes(term));
+    });
   }
 
   function updateStats() {
@@ -690,6 +707,8 @@
     const valid = state.orders.filter(o => o.status !== 'cancelled');
     set('statOrders', state.orders.length.toLocaleString('ar-EG'));
     set('statNewOrders', state.orders.filter(o => o.status === 'new').length.toLocaleString('ar-EG'));
+    set('statShipped', state.orders.filter(o => o.status === 'shipped').length.toLocaleString('ar-EG'));
+    set('statDelivered', state.orders.filter(o => o.status === 'delivered').length.toLocaleString('ar-EG'));
     set('statSales', fmtMoney(valid.reduce((s, o) => s + (Number(o.total) || 0), 0)));
     set('statProducts', state.products.filter(p => p.is_active).length.toLocaleString('ar-EG'));
   }
@@ -704,14 +723,15 @@
   function exportOrdersCsv() {
     const list = filteredOrders();
     if (!list.length) { showToast('لا توجد طلبات للتصدير'); return; }
-    const head = ['رقم الطلب', 'التاريخ', 'الاسم', 'الهاتف', 'المدينة', 'العنوان', 'المنتجات', 'الإجمالي', 'الحالة', 'ملاحظات'];
+    const head = ['رقم الطلب', 'التاريخ', 'الاسم', 'الهاتف', 'المدينة', 'العنوان', 'المنتجات', 'الإجمالي', 'الحالة', 'شركة الشحن', 'رقم التتبع', 'موعد التوصيل', 'ملاحظة الحالة', 'ملاحظات'];
     const rows = list.map(o => [
-      String(o.id || '').slice(0, 8),
+      orderCode(o.id),
       fmtDate(o.created_at),
       o.customer_name, o.phone, o.city, o.address,
       (Array.isArray(o.items) ? o.items : []).map(i => `${i.name || ''}${i.size ? ' (' + i.size + ')' : ''} x${i.qty || 1}`).join(' | '),
       o.total,
       statusLabel(o.status)[0],
+      o.shipping_company || '', o.tracking_number || '', o.estimated_delivery || '', o.status_note || '',
       o.notes || ''
     ]);
     const csv = '\uFEFF' + [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
@@ -744,13 +764,23 @@
           <td dir="ltr" style="text-align:right">${esc(o.phone || '-')}</td>
           <td>${esc(o.city || '-')}</td>
           <td><span class="price-main">${fmtMoney(o.total)}</span></td>
-          <td><span class="badge ${cls}">${label}</span></td>
+          <td>
+            <span class="badge ${cls}">${label}</span>
+            <select class="quick-status" data-quick-status="${esc(o.id)}" aria-label="تغيير حالة الطلب">
+              ${['new','confirmed','shipped','delivered','cancelled'].map(s => `<option value="${s}" ${o.status===s?'selected':''}>${statusLabel(s)[0]}</option>`).join('')}
+            </select>
+          </td>
           <td><button class="action-btn" data-view-order="${esc(o.id)}">عرض</button></td>
         </tr>`;
     }).join('');
 
     $$('.action-btn[data-view-order]').forEach(btn => {
       btn.addEventListener('click', () => openOrderModal(btn.getAttribute('data-view-order')));
+    });
+    $$('[data-quick-status]').forEach(sel => {
+      sel.addEventListener('change', (e) => {
+        updateOrderStatus(sel.getAttribute('data-quick-status'), e.target.value);
+      });
     });
   }
 
@@ -804,9 +834,34 @@
             <option value="delivered" ${o.status==='delivered'?'selected':''}>تم التسليم</option>
             <option value="cancelled" ${o.status==='cancelled'?'selected':''}>ملغي</option>
           </select>
+          <div class="order-status-presets">
+            ${['confirmed','shipped','delivered'].map(s => '<button type="button" class="status-preset' + (o.status === s ? ' active' : '') + '" data-preset-status="' + s + '">' + esc(statusLabel(s)[0]) + '</button>').join('')}
+          </div>
+        </div>
+        <div>
+          <p class="order-detail-label">شركة الشحن</p>
+          <input class="field-input" id="orderShippingCompany" value="${esc(o.shipping_company || '')}" placeholder="مثال: شركة النيل للشحن" />
+        </div>
+        <div>
+          <p class="order-detail-label">رقم التتبع لدى الشركة</p>
+          <input class="field-input" id="orderTrackingNumber" dir="ltr" value="${esc(o.tracking_number || '')}" placeholder="Tracking number" />
+        </div>
+        <div>
+          <p class="order-detail-label">موعد التوصيل المتوقع</p>
+          <input class="field-input" id="orderEstimatedDelivery" type="date" value="${esc(String(o.estimated_delivery || '').slice(0, 10))}" />
+        </div>
+        <div style="grid-column: span 2;">
+          <p class="order-detail-label">ملاحظة تظهر للعميل</p>
+          <textarea class="field-input" id="orderStatusNote" rows="2" placeholder="مثال: سيتم التوصيل غداً من 10 صباحاً">${esc(o.status_note || '')}</textarea>
         </div>
       </div>
       ${itemsHtml}
+      <div class="order-admin-actions">
+        <button class="btn btn-primary" id="saveOrderDetailsBtn" type="button">حفظ التحديثات (تظهر للعميل)</button>
+        <button class="btn btn-light" id="copyTrackLinkBtn" type="button">نسخ رابط تتبع الطلب</button>
+        <a class="btn btn-light" id="whatsappCustomerBtn" target="_blank" rel="noopener"
+           href="${esc('https://wa.me/' + String(o.phone || '').replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent('مرحباً ' + (o.customer_name || '') + '، حالة طلبك رقم ' + orderCode(o.id) + ' الآن: ' + statusLabel(o.status)[0] + '. يمكنك متابعة الطلب من موقع رويال سليب.'))}">واتساب العميل</a>
+      </div>
       <div class="order-total-row">
         <span>الإجمالي</span>
         <span>${fmtMoney(o.total)}</span>
@@ -818,8 +873,25 @@
       statusSel.addEventListener('change', async (e) => {
         const newStatus = e.target.value;
         await updateOrderStatus(o.id, newStatus);
+        $$('[data-preset-status]').forEach(p => p.classList.toggle('active', p.getAttribute('data-preset-status') === newStatus));
       });
     }
+    $$('[data-preset-status]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const s = btn.getAttribute('data-preset-status');
+        if (statusSel) statusSel.value = s;
+        $$('[data-preset-status]').forEach(p => p.classList.toggle('active', p === btn));
+        await updateOrderStatus(o.id, s);
+      });
+    });
+    const saveBtn = $('saveOrderDetailsBtn');
+    if (saveBtn) saveBtn.addEventListener('click', () => saveOrderDetails(o.id));
+    const copyLinkBtn = $('copyTrackLinkBtn');
+    if (copyLinkBtn) copyLinkBtn.addEventListener('click', async () => {
+      const url = location.origin + location.pathname + '?track=' + orderCode(o.id);
+      const ok = await copyToClipboard(url);
+      showToast(ok ? 'تم نسخ رابط التتبع' : 'تعذر النسخ');
+    });
 
     $('orderModal').classList.add('open');
   }
@@ -829,20 +901,42 @@
   }
 
   async function updateOrderStatus(orderId, status) {
-    const { error } = await state.supabase
-      .from('orders')
-      .update({ status })
-      .eq('id', orderId);
-    if (error) {
-      console.error(error);
-      showToast('تعذر تحديث حالة الطلب');
-      return;
+    return updateOrderDetails(orderId, { status });
+  }
+
+  async function updateOrderDetails(orderId, patch, opts) {
+    if (!state.supabase) { showToast('النظام غير متصل حالياً'); return false; }
+    let result = await state.supabase.from('orders').update(patch).eq('id', orderId);
+    let fallbackUsed = false;
+    if (result.error && /column|schema|does not exist|PGRST204|42703/i.test(String(result.error.message || ''))) {
+      // Older database schema: fall back to status-only and tell the admin to run the migration.
+      fallbackUsed = true;
+      result = await state.supabase.from('orders').update({ status: patch.status }).eq('id', orderId);
+    }
+    if (result.error) {
+      console.error(result.error);
+      showToast('تعذر حفظ التحديث: ' + (result.error.message || 'خطأ غير معروف'));
+      return false;
     }
     const o = state.orders.find(x => x.id === orderId);
-    if (o) o.status = status;
+    if (o) Object.assign(o, patch);
     renderOrders();
     updateOrdersBadge();
-    showToast('تم تحديث حالة الطلب');
+    if (fallbackUsed) showToast('تم تحديث الحالة. شغّل تحديث قاعدة البيانات لتفعيل حقول التتبع.');
+    else if (!(opts && opts.silent)) showToast('تم تحديث حالة الطلب');
+    return true;
+  }
+
+  async function saveOrderDetails(orderId) {
+    const patch = {
+      status: ($('orderStatusSelect') || {}).value || 'new',
+      shipping_company: ($('orderShippingCompany') || {}).value || '',
+      tracking_number: ($('orderTrackingNumber') || {}).value || '',
+      estimated_delivery: ($('orderEstimatedDelivery') || {}).value || null,
+      status_note: ($('orderStatusNote') || {}).value || ''
+    };
+    const ok = await updateOrderDetails(orderId, patch, { silent: true });
+    if (ok) showToast('تم حفظ التحديثات؛ ستظهر للعميل عند تتبع الطلب');
   }
 
   // -----------------------------
@@ -1019,6 +1113,8 @@
 
     // Orders
     $('refreshOrdersBtn').addEventListener('click', loadOrders);
+    const orderSearch = $('orderSearch');
+    if (orderSearch) orderSearch.addEventListener('input', renderOrders);
     const ordersFilter = $('ordersFilterStatus');
     if (ordersFilter) ordersFilter.addEventListener('change', renderOrders);
     const exportBtn = $('exportOrdersBtn');

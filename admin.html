@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=20261221-2" />
+  <link rel="stylesheet" href="admin.css?v=20261221-3" />
 </head>
 <body>
   <div class="admin-shell">
@@ -109,6 +109,7 @@
         <div class="panel-toolbar" style="gap:10px;flex-wrap:wrap;">
           <div class="toolbar-note">إدارة طلبات العملاء</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <input class="field-input" id="orderSearch" type="search" placeholder="ابحث بالاسم أو الهاتف أو رقم الطلب" style="width:auto;min-width:230px;" />
             <select class="field-input" id="ordersFilterStatus" style="width:auto;min-width:150px;">
               <option value="all">كل الحالات</option>
               <option value="new">جديد</option>
@@ -125,6 +126,8 @@
         <div class="stats-grid" id="dashboardStats" style="margin-bottom:16px;">
           <div class="stat-card"><div class="stat-label">الطلبات</div><div class="stat-value" id="statOrders">0</div></div>
           <div class="stat-card"><div class="stat-label">طلبات جديدة</div><div class="stat-value" id="statNewOrders">0</div></div>
+          <div class="stat-card"><div class="stat-label">جاري الشحن</div><div class="stat-value" id="statShipped">0</div></div>
+          <div class="stat-card"><div class="stat-label">تم التسليم</div><div class="stat-value" id="statDelivered">0</div></div>
           <div class="stat-card"><div class="stat-label">إجمالي المبيعات</div><div class="stat-value" id="statSales">0</div></div>
           <div class="stat-card"><div class="stat-label">منتجات مفعلة</div><div class="stat-value" id="statProducts">0</div></div>
         </div>
@@ -415,7 +418,7 @@
   }
 </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=20261221-2"></script>
-  <script src="admin.js?v=20261221-2"></script>
+  <script src="supabase-config.js?v=20261221-3"></script>
+  <script src="admin.js?v=20261221-3"></script>
 </body>
 </html>
