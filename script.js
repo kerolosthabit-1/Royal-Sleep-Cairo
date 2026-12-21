@@ -33,7 +33,7 @@
   let PRODUCTS = Array.isArray(window.PRODUCTS) ? window.PRODUCTS.slice() : (Array.isArray(_existingProducts) ? _existingProducts.slice() : []);
 
   const $ = (id) => document.getElementById(id);
-  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const $$ = (sel, root = document) => Array.from((root || document).querySelectorAll(sel));
 
   const header = $('header');
   const menuToggle = $('menuToggle');
@@ -185,7 +185,7 @@
       .order('sort_order', { ascending: true })
       .order('created_at', { ascending: false });
 
-    if (error && /column|schema cache|stock_status|gallery|video_url/i.test(error.message || '')) {
+    if (error) {
       console.warn('Products full select failed, retrying basic select:', error.message);
       const retry = await supabase
         .from('products')
@@ -194,6 +194,15 @@
         .order('sort_order', { ascending: true })
         .order('created_at', { ascending: false });
       data = retry.data; error = retry.error;
+    }
+
+    if (error) {
+      console.warn('Products basic select failed, retrying select(*):', error.message);
+      const retryAll = await supabase
+        .from('products')
+        .select('*')
+        .eq('is_active', true);
+      data = retryAll.data; error = retryAll.error;
     }
 
     if (error) { console.warn('Products load skipped:', error?.message); return; }
@@ -586,6 +595,7 @@
   }
 
   function bindProductActions() {
+    if (!productsGrid) return;
     bindMediaSliders();
     // size buttons (single-select per product) + price update
     $$('.size-btn[data-size-for]', productsGrid).forEach((btn) => {

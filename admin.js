@@ -7,7 +7,7 @@
 
   const cfg = window.SUPABASE_CONFIG || {};
   const $ = (id) => document.getElementById(id);
-  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+  const $$ = (sel, root = document) => Array.from((root || document).querySelectorAll(sel));
 
   const state = {
     supabase: null,
@@ -915,7 +915,7 @@
   async function saveSettings(e) {
     e.preventDefault();
     const btn = $('saveSettingsBtn');
-    btn.disabled = true;
+    if (btn) btn.disabled = true;
     setNote('settingsNote', 'جارٍ حفظ الإعدادات...');
     try {
       const payload = collectSettingsForm();
@@ -929,7 +929,7 @@
       console.error(err);
       setNote('settingsNote', 'فشل الحفظ: ' + (err.message || err), 'error');
     } finally {
-      btn.disabled = false;
+      if (btn) btn.disabled = false;
     }
   }
 
