@@ -16,6 +16,10 @@
     orders: [],
     editingProductId: null,
     settings: null,
+    reviews: [],
+    notifications: [],
+    audit: [],
+    isAdmin: true,
   };
 
   // -----------------------------
@@ -172,7 +176,9 @@
     if (state.user) {
       overlay.classList.remove('open');
       hideAlert();
-      if (state.user.id !== prevId) loadAll();
+      if (state.user.id !== prevId) {
+        checkAdminAccess().then(ok => { if (ok) loadAll(); });
+      }
     } else {
       overlay.classList.add('open');
     }
@@ -181,6 +187,26 @@
   async function login(email, password) {
     const { error } = await state.supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
+  }
+
+  // Allow-list: لو الجدول فيه إيميلات، أي مستخدم غير موجود يُمنع من الدخول.
+  // لو التحديث لسه مش شغّال، الدالة مش موجودة ونسمح بالدخول (السلوك القديم).
+  async function checkAdminAccess() {
+    state.isAdmin = true;
+    try {
+      const { data, error } = await state.supabase.rpc('is_admin');
+      if (error) {
+        if (/could not find|does not exist|PGRST202|404/i.test(String(error.message || ''))) return true;
+        console.warn('is_admin check failed', error);
+        return true;
+      }
+      state.isAdmin = data === true;
+    } catch (e) { console.warn('is_admin check failed', e); }
+    if (!state.isAdmin) {
+      showAlert('حسابك غير مصرّح له بالدخول للوحة التحكم. تواصل مع مدير الموقع.', 'error');
+      await state.supabase.auth.signOut();
+    }
+    return state.isAdmin;
   }
 
   async function logout() {
@@ -197,7 +223,7 @@
     $$('.tab-panel').forEach(panel => {
       panel.classList.toggle('active', panel.id === 'tab-' + tab);
     });
-    const titles = { products: 'المنتجات', orders: 'الطلبات', settings: 'إعدادات الموقع' };
+    const titles = { products: 'المنتجات', orders: 'الطلبات', reviews: 'التقييمات', notifications: 'التنبيهات', audit: 'سجل التغييرات', settings: 'إعدادات الموقع' };
     $('pageTitle').textContent = titles[tab] || 'لوحة التحكم';
     $('addProductBtn').style.display = tab === 'products' ? '' : 'none';
   }
@@ -940,6 +966,197 @@
   }
 
   // -----------------------------
+  // Reviews moderation
+  // -----------------------------
+  async function loadReviews() {
+    const tbody = $('reviewsTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="6" class="table-empty">جاري التحميل...</td></tr>';
+    const { data, error } = await state.supabase
+      .from('product_reviews')
+      .select('id, product_id, customer_name, rating, title, body, status, created_at')
+      .order('created_at', { ascending: false })
+      .limit(300);
+    if (error) {
+      if (/does not exist|PGRST205|404/i.test(String(error.message || ''))) {
+        tbody.innerHTML = '<tr><td colspan="6" class="table-empty">شغّل ملف supabase-upgrade-2.sql لتفعيل التقييمات.</td></tr>';
+      } else {
+        tbody.innerHTML = `<tr><td colspan="6" class="table-empty">تعذر تحميل التقييمات: ${esc(error.message)}</td></tr>`;
+      }
+      return;
+    }
+    state.reviews = data || [];
+    renderReviews();
+  }
+
+  function productName(productId) {
+    const p = state.products.find(x => x.id === productId);
+    return p ? p.name : 'منتج محذوف';
+  }
+
+  function renderReviews() {
+    const tbody = $('reviewsTableBody');
+    if (!tbody) return;
+    const f = ($('reviewsFilter') || {}).value || 'pending';
+    const list = state.reviews.filter(r => f === 'all' || r.status === f);
+    const pending = state.reviews.filter(r => r.status === 'pending').length;
+    const badge = $('reviewsBadge');
+    if (badge) { badge.textContent = String(pending); badge.style.display = pending ? '' : 'none'; }
+    const count = $('reviewsCount');
+    if (count) count.textContent = state.reviews.length.toLocaleString('ar-EG') + ' تقييم';
+    if (!list.length) { tbody.innerHTML = '<tr><td colspan="6" class="table-empty">لا توجد تقييمات في هذه القائمة.</td></tr>'; return; }
+    tbody.innerHTML = list.map(r => {
+      const label = r.status === 'approved' ? 'معتمدة' : (r.status === 'rejected' ? 'مرفوضة' : 'معلّقة');
+      const cls = r.status === 'approved' ? 'badge-green' : (r.status === 'rejected' ? 'badge-red' : 'badge-gold');
+      return `<tr>
+        <td>${esc(productName(r.product_id))}</td>
+        <td>${esc(r.customer_name || '-')}<div style="font-size:12px;color:var(--ink-muted)">${esc(fmtDate(r.created_at))}</div></td>
+        <td style="color:#d9a441;direction:ltr;unicode-bidi:isolate">${'★'.repeat(Number(r.rating)||0)}${'☆'.repeat(5-(Number(r.rating)||0))}</td>
+        <td><strong style="font-size:13px">${esc(r.title || '')}</strong><div style="font-size:13px;color:var(--ink-muted)">${esc(r.body || '')}</div></td>
+        <td><span class="badge ${cls}">${label}</span></td>
+        <td>
+          <button class="action-btn" data-review="approve" data-review-id="${esc(r.id)}">اعتماد</button>
+          <button class="action-btn" data-review="reject" data-review-id="${esc(r.id)}">رفض</button>
+        </td>
+      </tr>`;
+    }).join('');
+    $$('[data-review]', tbody).forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const status = btn.getAttribute('data-review') === 'approve' ? 'approved' : 'rejected';
+        const id = btn.getAttribute('data-review-id');
+        const { error } = await state.supabase.from('product_reviews').update({ status, admin_note: '' }).eq('id', id);
+        if (error) { showToast('تعذر تحديث التقييم: ' + error.message); return; }
+        const r = state.reviews.find(x => x.id === id);
+        if (r) r.status = status;
+        renderReviews();
+        showToast(status === 'approved' ? 'تم اعتماد التقييم' : 'تم رفض التقييم');
+      });
+    });
+  }
+
+  // -----------------------------
+  // Notifications
+  // -----------------------------
+  async function loadNotifications() {
+    const tbody = $('notificationsTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="6" class="table-empty">جاري التحميل...</td></tr>';
+    const { data, error } = await state.supabase
+      .from('order_notifications')
+      .select('id, order_id, channel, recipient, message, status, error, created_at, sent_at')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    if (error) {
+      if (/does not exist|PGRST205|404/i.test(String(error.message || ''))) {
+        tbody.innerHTML = '<tr><td colspan="6" class="table-empty">شغّل ملف supabase-upgrade-2.sql لتفعيل التنبيهات.</td></tr>';
+      } else {
+        tbody.innerHTML = `<tr><td colspan="6" class="table-empty">تعذر تحميل التنبيهات: ${esc(error.message)}</td></tr>`;
+      }
+      return;
+    }
+    state.notifications = data || [];
+    renderNotifications();
+  }
+
+  function renderNotifications() {
+    const tbody = $('notificationsTableBody');
+    if (!tbody) return;
+    const pending = state.notifications.filter(n => n.status === 'pending').length;
+    const badge = $('notificationsBadge');
+    if (badge) { badge.textContent = String(pending); badge.style.display = pending ? '' : 'none'; }
+    if (!state.notifications.length) { tbody.innerHTML = '<tr><td colspan="6" class="table-empty">لا توجد تنبيهات حتى الآن. غيّر حالة أي طلب لتوليد تنبيه.</td></tr>'; return; }
+    tbody.innerHTML = state.notifications.map(n => {
+      const cls = n.status === 'sent' ? 'badge-green' : (n.status === 'failed' ? 'badge-red' : 'badge-gold');
+      const label = n.status === 'sent' ? 'تم الإرسال' : (n.status === 'failed' ? 'فشل' : 'معلّق');
+      const num = cleanDigits(n.recipient);
+      return `<tr>
+        <td>${esc(fmtDate(n.created_at))}</td>
+        <td>${n.channel === 'whatsapp' ? 'واتساب' : 'إيميل'}</td>
+        <td dir="ltr" style="text-align:right">${esc(n.recipient || '-')}</td>
+        <td style="font-size:12px;max-width:320px">${esc(n.message || '')}${n.error ? `<div style="color:#b3261e">${esc(n.error)}</div>` : ''}</td>
+        <td><span class="badge ${cls}">${label}</span></td>
+        <td>${n.channel === 'whatsapp' && num ? `<a class="action-btn" href="https://wa.me/${esc(num)}?text=${encodeURIComponent(n.message || '')}" target="_blank" rel="noopener">إرسال واتساب</a>` : ''}
+          <button class="action-btn" data-notif-sent="${esc(n.id)}" ${n.status === 'sent' ? 'disabled' : ''}>تحديد كمرسل</button></td>
+      </tr>`;
+    }).join('');
+    $$('[data-notif-sent]', tbody).forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const { error } = await state.supabase.rpc('mark_notification_sent', { p_id: btn.getAttribute('data-notif-sent') });
+        if (error) { showToast('تعذر التحديث: ' + error.message); return; }
+        const n = state.notifications.find(x => x.id === btn.getAttribute('data-notif-sent'));
+        if (n) { n.status = 'sent'; n.sent_at = new Date().toISOString(); }
+        renderNotifications();
+        showToast('تم تحديد التنبيه كمرسل');
+      });
+    });
+  }
+
+  function cleanDigits(v) { return String(v || '').replace(/\D/g, ''); }
+
+  async function sendPendingNotifications() {
+    const btn = $('sendNotificationsBtn');
+    if (btn) btn.disabled = true;
+    try {
+      const fnUrl = new URL('functions/v1/send-order-notifications', cfg.url);
+      const { data: { session } } = await state.supabase.auth.getSession();
+      const res = await fetch(fnUrl.toString(), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: cfg.anonKey,
+          Authorization: 'Bearer ' + (session?.access_token || cfg.anonKey),
+        },
+        body: '{}',
+      });
+      const text = await res.text();
+      if (!res.ok) { showToast('تعذر الإرسال: ' + text.slice(0, 200)); return; }
+      let result = {}; try { result = JSON.parse(text); } catch {}
+      showToast(`تمت المعالجة: ${result.sent || 0} أُرسلت، ${result.failed || 0} فشلت`);
+      loadNotifications();
+    } catch (e) {
+      console.error(e);
+      showToast('تعذر الاتصال بخدمة الإرسال. تأكد من نشر Edge Function.');
+    } finally { if (btn) btn.disabled = false; }
+  }
+
+  // -----------------------------
+  // Audit log
+  // -----------------------------
+  async function loadAudit() {
+    const tbody = $('auditTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="5" class="table-empty">جاري التحميل...</td></tr>';
+    const { data, error } = await state.supabase
+      .from('admin_audit_log')
+      .select('id, actor, action, table_name, record_id, details, created_at')
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) {
+      if (/does not exist|PGRST205|404/i.test(String(error.message || ''))) {
+        tbody.innerHTML = '<tr><td colspan="5" class="table-empty">شغّل ملف supabase-upgrade-2.sql لتفعيل سجل التغييرات.</td></tr>';
+      } else {
+        tbody.innerHTML = `<tr><td colspan="5" class="table-empty">تعذر تحميل السجل: ${esc(error.message)}</td></tr>`;
+      }
+      return;
+    }
+    state.audit = data || [];
+    if (!state.audit.length) { tbody.innerHTML = '<tr><td colspan="5" class="table-empty">لا توجد تغييرات مسجّلة بعد.</td></tr>'; return; }
+    tbody.innerHTML = state.audit.map(a => {
+      const d = a.details || {};
+      const diff = a.action === 'UPDATE' && d.old && d.new
+        ? Object.keys(d.new).filter(k => JSON.stringify(d.old[k]) !== JSON.stringify(d.new[k])).slice(0, 6).join('، ')
+        : (a.action === 'DELETE' ? 'حذف سجل' : (a.action === 'INSERT' ? 'إنشاء سجل' : 'تعديل'));
+      return `<tr>
+        <td>${esc(fmtDate(a.created_at))}</td>
+        <td>${esc(a.actor || 'system')}</td>
+        <td>${esc(a.action)}</td>
+        <td>${esc(a.table_name)}</td>
+        <td style="font-size:12px">${esc(diff || '-')}<div style="color:var(--ink-muted)">#${esc(String(a.record_id||'').slice(0,8))}</div></td>
+      </tr>`;
+    }).join('');
+  }
+
+  // -----------------------------
   // Settings
   // -----------------------------
   async function loadSettings() {
@@ -969,6 +1186,7 @@
       whatsapp_display: s.whatsapp_display,
       email: s.email,
       address: s.address,
+      site_url: s.site_url,
       announcement_text: s.announcement_text,
       warranty_text: s.warranty_text,
       hero_title: s.hero_title,
@@ -995,6 +1213,7 @@
       whatsapp_display: form.elements.namedItem('whatsapp_display').value.trim(),
       email: form.elements.namedItem('email').value.trim(),
       address: form.elements.namedItem('address').value.trim(),
+      site_url: (form.elements.namedItem('site_url') || {}).value?.trim() || '',
       announcement_text: form.elements.namedItem('announcement_text').value.trim(),
       warranty_text: form.elements.namedItem('warranty_text').value.trim(),
       hero_title: form.elements.namedItem('hero_title').value.trim(),
@@ -1013,10 +1232,13 @@
     setNote('settingsNote', 'جارٍ حفظ الإعدادات...');
     try {
       const payload = collectSettingsForm();
-      const { error } = await state.supabase
-        .from('site_settings')
-        .upsert(payload, { onConflict: 'id' });
-      if (error) throw error;
+      let result = await state.supabase.from('site_settings').upsert(payload, { onConflict: 'id' });
+      if (result.error && /column|schema|does not exist|PGRST204|42703/i.test(String(result.error.message || ''))) {
+        const oldPayload = Object.assign({}, payload); delete oldPayload.site_url;
+        result = await state.supabase.from('site_settings').upsert(oldPayload, { onConflict: 'id' });
+        if (!result.error) showToast('تم الحفظ. شغّل supabase-upgrade-2.sql لتفعيل رابط التتبع في التنبيهات.');
+      }
+      if (result.error) throw result.error;
       setNote('settingsNote', 'تم حفظ إعدادات الموقع بنجاح. التغييرات ستظهر على الموقع.', 'success');
       showToast('تم حفظ الإعدادات');
     } catch (err) {
@@ -1032,7 +1254,7 @@
   // -----------------------------
   async function loadAll() {
     hideAlert();
-    await Promise.all([loadSettings(), loadProducts(), loadOrders()]);
+    await Promise.all([loadSettings(), loadProducts(), loadOrders(), loadReviews(), loadNotifications(), loadAudit()]);
   }
 
   // -----------------------------
@@ -1132,6 +1354,12 @@
       setNote('productFormNote', 'عدّل البيانات ثم اضغط حفظ لإنشاء نسخة جديدة.');
     });
     $('closeOrderModal').addEventListener('click', closeOrderModal);
+
+    // Reviews / notifications / audit
+    const reviewsFilter = $('reviewsFilter');
+    if (reviewsFilter) reviewsFilter.addEventListener('change', renderReviews);
+    const sendNotifBtn = $('sendNotificationsBtn');
+    if (sendNotifBtn) sendNotifBtn.addEventListener('click', sendPendingNotifications);
 
     // Settings
     $('settingsForm').addEventListener('submit', saveSettings);

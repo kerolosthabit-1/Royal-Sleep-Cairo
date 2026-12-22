@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261221-3" />
+  <link rel="stylesheet" href="styles.css?v=20261221-4" />
   <meta property="og:title" content="رويال سليب | مراتب فاخرة في مصر">
   <meta property="og:description" content="مراتب فاخرة بتصنيع مصري وجودة عالية. اطلب من الموقع بسهولة مع توصيل لكل المحافظات.">
   <meta property="og:type" content="website">
@@ -805,6 +805,10 @@
               <span class="field-label">رقم الهاتف</span>
               <input class="field-input" type="tel" name="phone" required placeholder="01xxxxxxxxx">
             </label>
+            <label class="field">
+              <span class="field-label">البريد الإلكتروني (اختياري لتصلك التحديثات)</span>
+              <input class="field-input" type="email" name="email" autocomplete="email" placeholder="name@example.com">
+            </label>
           </div>
           <label class="field">
             <span class="field-label">المحافظة</span>
@@ -830,7 +834,7 @@
           <div class="order-success-card" id="orderSuccessCard" hidden>
             <div class="order-success-icon" aria-hidden="true">✓</div>
             <p class="order-success-title">تم استلام طلبك بنجاح</p>
-            <p class="order-success-sub">احتفظ برقم الطلب لتتمكن من متابعة حالته في أي وقت.</p>
+            <p class="order-success-sub">احتفظ برقم الطلب لتتابع حالته في أي وقت. هتوصلك تحديثات الحالة على واتساب (وعلى الإيميل لو أدخلته).</p>
             <div class="order-success-code">
               <span>رقم الطلب</span>
               <strong id="successOrderCode">—</strong>
@@ -838,6 +842,7 @@
             </div>
             <div class="order-success-actions">
               <button type="button" class="btn btn-primary" id="successTrackBtn">تتبع الطلب الآن</button>
+              <a class="btn btn-outline" id="successTrackLinkBtn" href="#" hidden>نسخ رابط التتبع الخاص</a>
               <a class="btn btn-outline" id="successWhatsappBtn" href="https://wa.me/201000000000" target="_blank" rel="noopener">استفسار واتساب</a>
             </div>
           </div>
@@ -954,9 +959,9 @@
   }
 </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=20261221-3"></script>
-  <script src="site-data.js?v=20261221-3"></script>
-  <script src="script.js?v=20261221-3"></script>
+  <script src="supabase-config.js?v=20261221-4"></script>
+  <script src="site-data.js?v=20261221-4"></script>
+  <script src="script.js?v=20261221-4"></script>
 </body>
 </html>
 

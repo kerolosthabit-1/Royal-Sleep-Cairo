@@ -14,6 +14,7 @@
 - `admin.html` — لوحة التحكم
 - `supabase-config.js` — ضع فيه مفاتيح Supabase
 - `supabase-setup.sql` — إعداد قاعدة البيانات (تشغيل مرة واحدة)
+- `supabase-upgrade-2.sql` — تحديث الأمان والتنبيهات والتقييمات (تشغيل مرة واحدة بعد الملف السابق)
 
 ---
 
@@ -133,6 +134,55 @@ window.SUPABASE_CONFIG = {
 
 ### المفضلة
 زر القلب على المنتج بيحفظه في المفضلة، وزر **المفضلة** في الهيدر بيفتح قائمته ويسمح بإضافتها للسلة.
+
+---
+
+---
+
+## التحديث الثاني: الأمان + التنبيهات + التقييمات (`supabase-upgrade-2.sql`)
+
+> شغّل `supabase-upgrade-2.sql` كامل في Supabase SQL Editor **بعد** `supabase-setup.sql` (بما فيه القسم 9).
+
+### 1) تحديد أدمن معيّن (Allow-list)
+بعد تشغيل الملف، افتح **Table Editor > admin_allowlist** وأضف إيميل الأدمن فقط:
+```sql
+insert into public.admin_allowlist (email, note)
+values ('admin@royalsleepmattress.com', 'الأدمن الرئيسي')
+on conflict do nothing;
+```
+- قبل ما تضيف أي إيميل: السلوك القديم شغّال (أي حساب مسجّل دخول = أدمن).
+- بمجرد ما تضيف إيميل واحد: **أي حساب تاني يُمنع فوراً** من الدخول والقراءة والكتابة (حتى لو فتح `admin.html`).
+- لتعديل الصلاحيات احذف/أضف إيميل من الجدول فقط، من غير لمس الكود.
+
+### 2) منع الطلبات الوهمية
+- Trigger `trg_guard_order_insert` يرفض أي طلب بـ `status` غير `new`، ويولّد `tracking_token` عشوائي تلقائياً، ويمنع أكثر من 5 طلبات من نفس الهاتف خلال 10 دقائق.
+
+### 3) رابط تتبع خاص لكل طلب (بدون رقم هاتف)
+- كل طلب له `tracking_token` عشوائي: `https://.../?track=TOKEN`.
+- العميل يحصل على الرابط بعد إتمام الطلب، و، عند تفعيل التنبيهات، في رسالة التحديث.
+- الأدمن يقدر ينسخ رابط التتبع من تفاصيل الطلب.
+
+### 4) سجل التغييرات (Audit Log)
+- جدول `admin_audit_log` بيسجّل كل تعديل على المنتجات، الطلبات، والإعدادات: مين غيّر، إيه الحقول اللي اتغيرت، وإمتى.
+- تابعه من تبويب **سجل التغييرات** في الأدمن.
+
+### 5) تقييمات العملاء
+- العميل يضيف تقييمه من نافذة المنتج، وبيفضل `pending` لحد ما الأدمن يعتمده من تبويب **التقييمات**.
+- التقييمات المعتمدة بس تظهر على الموقع (نجوم + آراء)، وتُضاف `aggregateRating` في JSON-LD لتحسين SEO.
+
+### 6) تنبيهات حالة الطلب (واتساب + إيميل)
+- كل ما حالة الطلب تتغير، Trigger `trg_queue_order_notifications` بيولّد رسالة في جدول `order_notifications` فيها رقم الطلب ورابط التتبع.
+- **بدون Edge Function**: تقدر تبعتها يدوياً بضغطة «إرسال واتساب» من تبويب **التنبيهات**.
+- **للإرسال التلقائي**:
+  1. انشر الدالة `supabase/functions/send-order-notifications/index.ts` باسم `send-order-notifications`:
+     ```bash
+     supabase functions deploy send-order-notifications
+     ```
+  2. أضف Secrets من Supabase Dashboard > Edge Functions > Secrets:
+     - `WHATSAPP_ACCESS_TOKEN` و `WHATSAPP_PHONE_NUMBER_ID` (WhatsApp Cloud API)
+     - `RESEND_API_KEY` و `RESEND_FROM` (Resend لإيميل العميل، اختياري)
+  3. اضبط **رابط الموقع** من إعدادات الأدمن (`site_url`) عشان يظهر رابط التتبع داخل الرسالة.
+  4. اضغط **«إرسال المعلّق الآن»** في تبويب التنبيهات، أو اربط الدالة بـ Cron (pg_cron / External Cron) كل دقيقة.
 
 ---
 

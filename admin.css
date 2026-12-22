@@ -828,3 +828,8 @@ select.field-input {
 .media-item[draggable="true"]{cursor:grab}
 .media-item.dragging{opacity:.45}
 .order-id-badge{display:inline-block;background:#f6f2ec;border:1px solid #e8e1d7;padding:3px 8px;border-radius:999px;font-size:12px}
+
+/* Moderation tables (reviews / notifications / audit) */
+a.action-btn { display:inline-block; text-decoration:none; line-height:1.4; }
+.action-btn:disabled { opacity:.45; cursor:not-allowed; }
+[data-review], [data-notif-sent] { margin:2px 3px 2px 0; }

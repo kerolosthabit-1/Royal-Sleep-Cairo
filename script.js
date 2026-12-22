@@ -75,6 +75,95 @@
   function safeWrite(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
   let myOrders = (() => { const v = safeRead(MY_ORDERS_KEY, []); return Array.isArray(v) ? v : []; })();
   let wishlist = (() => { const v = safeRead(WISHLIST_KEY, []); return Array.isArray(v) ? v : []; })();
+  let approvedReviews = [];
+
+  function reviewsFor(productId) { return approvedReviews.filter(r => r.product_id === productId); }
+  function starsOnly(rating) {
+    const n = Math.max(1, Math.min(5, Math.round(Number(rating) || 0)));
+    return '<span class="rating-stars">' + '★★★★★'.slice(0, n) + '☆☆☆☆☆'.slice(0, 5 - n) + '</span>';
+  }
+  function ratingStarsHtml(productId) {
+    const list = reviewsFor(productId);
+    if (!list.length) return '';
+    const avg = list.reduce((s, r) => s + (Number(r.rating) || 0), 0) / list.length;
+    const full = Math.max(1, Math.min(5, Math.round(avg)));
+    return '<span class="rating-stars" aria-label="تقييم ' + avg.toFixed(1) + ' من 5">'
+      + '★★★★★'.slice(0, full) + '☆☆☆☆☆'.slice(0, 5 - full)
+      + '</span><span class="rating-count">' + list.length + ' تقييم</span>';
+  }
+  function renderReviewsBlock(p) {
+    const list = reviewsFor(p.id);
+    const items = list.length
+      ? list.slice(0, 6).map(r => '<div class="review-item">'
+          + '<div class="review-item-head"><strong>' + esc(r.customer_name || 'عميل') + '</strong>' + starsOnly(r.rating) + '</div>'
+          + (r.title ? '<p class="review-title">' + esc(r.title) + '</p>' : '')
+          + '<p class="review-body">' + esc(r.body) + '</p>'
+          + '<p class="review-date">' + esc(fmtDateSimple(r.created_at)) + '</p>'
+          + '</div>').join('')
+      : '<p class="reviews-empty">لا توجد تقييمات بعد. كن أول من يقيّم هذا المنتج.</p>';
+    return '<section class="reviews-block">'
+      + '<div class="reviews-head"><h3>آراء العملاء</h3><span class="reviews-rating">' + ratingStarsHtml(p.id) + '</span></div>'
+      + '<div class="reviews-list">' + items + '</div>'
+      + '<form class="review-form" data-product-id="' + esc(p.id) + '">'
+      +   '<p class="review-form-title">أضف تقييمك</p>'
+      +   '<div class="review-form-row">'
+      +     '<input class="field-input" name="reviewName" placeholder="اسمك" required />'
+      +     '<select class="field-input" name="reviewRating" aria-label="التقييم">'
+      +       '<option value="5">★★★★★ ممتاز</option><option value="4">★★★★ جيد جداً</option><option value="3">★★★ جيد</option><option value="2">★★ مقبول</option><option value="1">★ ضعيف</option>'
+      +     '</select>'
+      +   '</div>'
+      +   '<input class="field-input" name="reviewTitle" placeholder="عنوان التقييم (اختياري)" />'
+      +   '<textarea class="field-input" name="reviewBody" rows="3" placeholder="اكتب رأيك في المنتج..." required></textarea>'
+      +   '<button type="submit" class="btn btn-outline">إرسال التقييم</button>'
+      +   '<p class="review-note" aria-live="polite">التقييم بيظهر بعد موافقة الأدمن.</p>'
+      + '</form>'
+      + '</section>';
+  }
+  async function loadApprovedReviews() {
+    if (!supabase) return;
+    try {
+      const { data, error } = await supabase
+        .from('product_reviews')
+        .select('id, product_id, customer_name, rating, title, body, created_at')
+        .eq('status', 'approved')
+        .order('created_at', { ascending: false })
+        .limit(300);
+      if (!error && Array.isArray(data)) {
+        approvedReviews = data;
+        renderProducts();
+      }
+    } catch (e) { console.warn('Reviews load failed', e); }
+  }
+  async function submitReview(form) {
+    if (!supabase) { showToast('النظام غير متصل حالياً'); return; }
+    const fd = new FormData(form);
+    const note = form.querySelector('.review-note');
+    const productId = form.getAttribute('data-product-id') || '';
+    const payload = {
+      product_id: productId,
+      customer_name: String(fd.get('reviewName') || '').trim(),
+      rating: Number(fd.get('reviewRating') || 0),
+      title: String(fd.get('reviewTitle') || '').trim(),
+      body: String(fd.get('reviewBody') || '').trim(),
+      status: 'pending'
+    };
+    if (payload.customer_name.length < 2 || payload.rating < 1 || payload.rating > 5 || payload.body.length < 5) {
+      if (note) { note.textContent = 'من فضلك اكتب الاسم واختر التقييم واكتب رأيك (5 حروف على الأقل).'; note.className = 'review-note error'; }
+      return;
+    }
+    const btn = form.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+    if (note) { note.textContent = 'جاري إرسال التقييم...'; note.className = 'review-note'; }
+    const { error } = await supabase.from('product_reviews').insert(payload);
+    if (btn) btn.disabled = false;
+    if (error) {
+      if (note) { note.textContent = 'تعذر إرسال التقييم. حاول مرة أخرى.'; note.className = 'review-note error'; }
+      return;
+    }
+    form.reset();
+    if (note) { note.textContent = 'شكراً لك! هيظهر التقييم بعد مراجعة الأدمن.'; note.className = 'review-note success'; }
+    showToast('تم إرسال التقييم للمراجعة');
+  }
 
   const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
   const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
@@ -135,7 +224,8 @@
   function rememberPlacedOrder(info) {
     if (!info || !info.id) return;
     const entry = {
-      id: String(info.id), code: orderCode(info.id), phone: String(info.phone || ''),
+      id: String(info.id), code: orderCode(info.id), token: String(info.token || ''),
+      phone: String(info.phone || ''),
       total: Number(info.total) || 0, name: String(info.name || ''),
       createdAt: info.createdAt || new Date().toISOString(), status: info.status || 'new'
     };
@@ -150,7 +240,16 @@
     if (!supabase) return { ok: false, error: 'no-supabase' };
     const codeClean = String(code || '').trim().toUpperCase().replace(/\s+/g, '');
     const phoneDigits = cleanPhone(phone);
-    if (!codeClean || !phoneDigits) return { ok: false, error: 'missing' };
+    if (!codeClean) return { ok: false, error: 'missing' };
+
+    // 0) Token link (strongest): generated per order, no phone needed
+    if (codeClean.length >= 20) {
+      try {
+        const { data, error } = await supabase.rpc('track_order_token', { p_token: codeClean });
+        if (!error && Array.isArray(data) && data.length) return { ok: true, order: data[0], source: 'token' };
+      } catch (_) { /* fall through */ }
+    }
+    if (cleanPhone(phone).length < 8) return { ok: false, error: 'missing' };
 
     // 1) Secure path: SECURITY DEFINER function (requires the tracking migration in supabase-setup.sql)
     if (rpcTrackSupported !== false) {
@@ -211,6 +310,7 @@
       +   (extra.length ? '<div class="track-extra">' + extra.join('') + '</div>' : '')
       +   '<div class="track-actions">'
       +     '<button type="button" class="btn btn-outline" id="copyTrackCodeBtn">نسخ رقم الطلب</button>'
+      +     (o.tracking_token ? '<button type="button" class="btn btn-outline" id="copyTrackLinkBtn">نسخ رابط التتبع</button>' : '')
       +     '<a class="btn btn-primary" href="' + esc(whatsappInquiryLink('استفسار عن الطلب رقم ' + orderCode(o.id))) + '" target="_blank" rel="noopener">استفسار عن الطلب</a>'
       +   '</div>'
       + '</div>';
@@ -219,6 +319,12 @@
     if (copyBtn) copyBtn.addEventListener('click', async () => {
       const ok = await copyText(orderCode(o.id));
       showToast(ok ? 'تم نسخ رقم الطلب' : 'تعذر النسخ، انسخ الرقم يدوياً');
+    });
+    const copyLinkBtn = $('copyTrackLinkBtn');
+    if (copyLinkBtn) copyLinkBtn.addEventListener('click', async () => {
+      const link = location.href.split('?')[0].split('#')[0] + '?track=' + encodeURIComponent(o.tracking_token);
+      const ok = await copyText(link);
+      showToast(ok ? 'تم نسخ رابط التتبع' : 'تعذر النسخ، انسخ الرابط يدوياً');
     });
   }
 
@@ -241,8 +347,8 @@
         const o = myOrders[Number(btn.getAttribute('data-track-saved'))];
         if (!o) return;
         const idField = $('trackOrderId'); const phoneField = $('trackPhone');
-        if (idField) idField.value = o.code || orderCode(o.id);
-        if (phoneField) phoneField.value = o.phone || '';
+        if (idField) idField.value = o.token || o.code || orderCode(o.id);
+        if (phoneField) phoneField.value = o.token ? '' : (o.phone || '');
         runTrack();
       });
     });
@@ -253,7 +359,7 @@
     const btn = $('refreshMyOrdersBtn');
     if (btn) btn.disabled = true;
     const checks = myOrders.map(async (o) => {
-      const res = await lookupOrder(o.code || orderCode(o.id), o.phone);
+      const res = await lookupOrder(o.token || o.code || orderCode(o.id), o.phone);
       if (res.ok && res.order) {
         o.status = res.order.status || o.status;
         o.liveStatus = true;
@@ -279,7 +385,7 @@
     if (idField) idField.value = prefillCode || '';
     if (phoneField) phoneField.value = prefillPhone || '';
     const note = $('trackNote');
-    if (note) { note.textContent = 'أدخل رقم الطلب ورقم الهاتف لمعرفة آخر حالة لطلبك.'; note.className = 'form-note'; }
+    if (note) { note.textContent = 'أدخل رقم الطلب ورقم الهاتف، أو الصق رابط التتبع الخاص الذي وصلك، لمعرفة آخر حالة لطلبك.'; note.className = 'form-note'; }
     renderTrackResult(null);
     renderMyOrders();
     trackOverlay.classList.add('open');
@@ -301,8 +407,9 @@
     const note = $('trackNote');
     const code = ($('trackOrderId') || {}).value || '';
     const phone = ($('trackPhone') || {}).value || '';
-    if (!String(code).trim() || cleanPhone(phone).length < 8) {
-      if (note) { note.textContent = 'من فضلك أدخل رقم الطلب ورقم هاتف صحيح.'; note.className = 'form-note error'; }
+    const codeClean = String(code || '').trim().toUpperCase().replace(/\s+/g, '');
+    if (!codeClean || (codeClean.length < 20 && cleanPhone(phone).length < 8)) {
+      if (note) { note.textContent = codeClean.length >= 20 ? 'من فضلك أدخل رقم الطلب.' : 'من فضلك أدخل رقم الطلب ورقم هاتف صحيح.'; note.className = 'form-note error'; }
       return;
     }
     const btn = $('trackSubmitBtn');
@@ -312,7 +419,7 @@
     if (res.ok && res.order) {
       renderTrackResult(res.order);
       if (note) { note.textContent = 'هذه آخر حالة لطلبك. يتم التحديث تلقائياً طوال فترة فتح النافذة.'; note.className = 'form-note success'; }
-      rememberPlacedOrder({ id: res.order.id, phone: phone, total: res.order.total, name: res.order.customer_name, createdAt: res.order.created_at, status: res.order.status });
+      rememberPlacedOrder({ id: res.order.id, phone: phone, token: codeClean.length >= 20 ? codeClean : '', total: res.order.total, name: res.order.customer_name, createdAt: res.order.created_at, status: res.order.status });
     } else {
       renderTrackResult(null);
       const msg = res.error === 'not-found'
@@ -766,6 +873,7 @@
       +   '<div class="product-body">'
       +     '<p class="product-category">' + esc(p.categoryLabel || '') + '</p>'
       +     '<h3 class="product-name"><button type="button" class="product-name-btn" data-open-product="' + esc(p.id) + '">' + esc(p.name) + '</button></h3>'
+      +     (reviewsFor(p.id).length ? '<div class="rating-line">' + ratingStarsHtml(p.id) + '</div>' : '')
       +     stockBadge
       +     taglineHtml
       +     '<div class="product-meta">'
@@ -974,7 +1082,14 @@
     try {
       const old = document.getElementById('products-jsonld');
       if (old) old.remove();
-      const items = (PRODUCTS||[]).slice(0,20).map((p, idx) => ({
+      const items = (PRODUCTS||[]).slice(0,20).map((p, idx) => {
+        const revs = reviewsFor(p.id);
+        const rating = revs.length ? {
+          '@type': 'AggregateRating',
+          ratingValue: String((revs.reduce((s,r)=>s+(Number(r.rating)||0),0)/revs.length).toFixed(1)),
+          reviewCount: String(revs.length)
+        } : undefined;
+        return {
         '@type': 'ListItem',
         position: idx + 1,
         item: {
@@ -982,6 +1097,7 @@
           name: p.name,
           description: (p.tagline||'').slice(0, 300),
           image: (Array.isArray(p.gallery) ? p.gallery.filter(x=>x&&x.type==='image').map(x=>x.url) : []).concat(p.image?[p.image]:[]).slice(0,5),
+          ...(rating ? { aggregateRating: rating } : {}),
           offers: {
             '@type': 'Offer',
             priceCurrency: 'EGP',
@@ -989,7 +1105,8 @@
             availability: (p.stockStatus==='out_of_stock') ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock'
           }
         }
-      }));
+        };
+      });
       if (!items.length) return;
       const script = document.createElement('script');
       script.type = 'application/ld+json';
@@ -1289,13 +1406,14 @@
     try { return JSON.parse(localStorage.getItem(CUSTOMER_KEY) || 'null'); } catch { return null; }
   }
   function saveCustomerDetails(d){
-    try { localStorage.setItem(CUSTOMER_KEY, JSON.stringify({fullName:d.fullName, phone:d.phone, city:d.city, address:d.address})); } catch {}
+    try { localStorage.setItem(CUSTOMER_KEY, JSON.stringify({fullName:d.fullName, phone:d.phone, email:d.email||'', city:d.city, address:d.address})); } catch {}
   }
   function prefillCheckoutForm(){
     if(!checkoutForm) return;
     const d = loadSavedCustomer(); if(!d) return;
     if(checkoutForm.elements.namedItem('fullName') && !checkoutForm.elements.namedItem('fullName').value) checkoutForm.elements.namedItem('fullName').value = d.fullName || '';
     if(checkoutForm.elements.namedItem('phone') && !checkoutForm.elements.namedItem('phone').value) checkoutForm.elements.namedItem('phone').value = d.phone || '';
+    if(checkoutForm.elements.namedItem('email') && !checkoutForm.elements.namedItem('email').value) checkoutForm.elements.namedItem('email').value = d.email || '';
     if(checkoutForm.elements.namedItem('address') && !checkoutForm.elements.namedItem('address').value) checkoutForm.elements.namedItem('address').value = d.address || '';
     const city = checkoutForm.elements.namedItem('city');
     if(city && !city.value && d.city){
@@ -1334,8 +1452,11 @@
   async function submitOrder(data) {
     if (!supabase) return { ok: false, reason: 'no-supabase' };
     const orderId = newUuid();
+    const trackingToken = newUuid().replace(/-/g, '');
     const payload = {
       id: orderId,
+      tracking_token: trackingToken,
+      customer_email: data.email || '',
       customer_name: data.fullName,
       phone: data.phone,
       city: data.city,
@@ -1355,7 +1476,7 @@
     // بدون .select(): الزائر مسموح له بالإضافة فقط وليس القراءة (RLS)
     const { error } = await supabase.from('orders').insert(payload);
     if (error) return { ok: false, reason: 'insert-error', error };
-    return { ok: true, order: { id: orderId } };
+    return { ok: true, order: { id: orderId, token: trackingToken } };
   }
 
 
@@ -1374,6 +1495,7 @@
       const data = {
         fullName: String(fd.get('fullName') || '').trim(),
         phone: String(fd.get('phone') || '').trim(),
+        email: String(fd.get('email') || '').trim(),
         city: String(fd.get('city') || '').trim(),
         address: String(fd.get('address') || '').trim(),
         notes: String(fd.get('notes') || '').trim()
@@ -1422,7 +1544,13 @@
           if (waBtn) waBtn.href = whatsappInquiryLink('استفسار عن الطلب رقم ' + (orderId || rawId));
           successCard.hidden = false;
         }
-        rememberPlacedOrder({ id: rawId || newUuid(), phone: data.phone, total: cartTotal(), name: data.fullName, createdAt: new Date().toISOString(), status: 'new' });
+        const placedToken = (result.order && result.order.token) || '';
+        rememberPlacedOrder({ id: rawId || newUuid(), token: placedToken, phone: data.phone, total: cartTotal(), name: data.fullName, createdAt: new Date().toISOString(), status: 'new' });
+        const trackLinkBtn = $('successTrackLinkBtn');
+        if (trackLinkBtn) {
+          trackLinkBtn.hidden = !placedToken;
+          trackLinkBtn.href = placedToken ? (location.href.split('?')[0].split('#')[0] + '?track=' + encodeURIComponent(placedToken)) : '#';
+        }
         cart = [];
         saveCart();
         renderCart();
@@ -1566,7 +1694,8 @@
       + (out?'<div class="stock-badge out">غير متاح حالياً</div>':'')
       + '<p class="product-tagline" style="white-space:pre-line">'+esc(p.tagline||'')+'</p>'
       + '<div class="product-meta" style="margin:14px 0"><span class="product-price" id="price-'+esc(p.id)+'-modal"><span class="price-prefix">'+(hasVariants?'يبدأ من':'السعر')+'</span> <strong class="price-amount">'+formatPrice(displayPrice)+'</strong> <span class="price-currency">'+esc(CONFIG.currency||'ج.م')+'</span></span></div>'
-      + '<div class="product-actions">'+sizeSelect+'<button type="button" class="btn btn-primary product-add" data-add="'+esc(p.id)+'" '+(out?'disabled':'')+'><span>'+(out?'غير متاح حالياً':'أضف للسلة')+'</span></button></div>';
+      + '<div class="product-actions">'+sizeSelect+'<button type="button" class="btn btn-primary product-add" data-add="'+esc(p.id)+'" '+(out?'disabled':'')+'><span>'+(out?'غير متاح حالياً':'أضف للسلة')+'</span></button></div>'
+      + renderReviewsBlock(p);
 
     modal.classList.add('open');
     modal.setAttribute('aria-hidden','false');
@@ -1581,6 +1710,11 @@
   }
 
   function bindProductActionsWithin(root){
+    const reviewForm = root.querySelector('.review-form');
+    if (reviewForm && !reviewForm._bound) {
+      reviewForm._bound = true;
+      reviewForm.addEventListener('submit', (e) => { e.preventDefault(); submitReview(reviewForm); });
+    }
     $$('.product-media-slider', root).forEach(function(slider){
       if(slider._bound) return; slider._bound=true;
       slider.addEventListener('click', function(e){
@@ -1690,8 +1824,15 @@
     if (successTrack) successTrack.addEventListener('click', () => {
       const code = ($('successOrderCode') || {}).textContent || '';
       const phone = (checkoutForm && checkoutForm.elements.namedItem('phone')) ? checkoutForm.elements.namedItem('phone').value : '';
+      const latest = myOrders[0];
       closeCheckout();
-      openTrack(code, phone);
+      openTrack((latest && latest.token) || code, (latest && latest.token) ? '' : phone);
+    });
+    const successTrackLink = $('successTrackLinkBtn');
+    if (successTrackLink) successTrackLink.addEventListener('click', async (e) => {
+      e.preventDefault();
+      const ok = await copyText(successTrackLink.href);
+      showToast(ok ? 'تم نسخ رابط التتبع' : 'تعذر النسخ، افتح الرابط من الشريط');
     });
 
     // Wishlist modal
@@ -1747,7 +1888,7 @@
 
     if (supabase) {
       try {
-        await Promise.all([loadRemoteSettings(), loadRemoteProducts()]);
+        await Promise.all([loadRemoteSettings(), loadRemoteProducts(), loadApprovedReviews()]);
         hydrateConfig();
         renderProducts();
         applyProductSchema();

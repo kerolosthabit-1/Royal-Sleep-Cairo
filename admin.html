@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=20261221-3" />
+  <link rel="stylesheet" href="admin.css?v=20261221-4" />
 </head>
 <body>
   <div class="admin-shell">
@@ -43,6 +43,20 @@
         <button class="nav-item" data-tab="settings">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1 1 0 0 0 .2 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1 1 0 0 0-1.8.2 1 1 0 0 0-.2.6V21a2 2 0 0 1-4 0v-.1a1 1 0 0 0-1.8-.2 1 1 0 0 0-1.8.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1 1 0 0 0-.2-1.8 1 1 0 0 0-.6-.2H3a2 2 0 0 1 0-4h.1a1 1 0 0 0 .2-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1 1 0 0 0 1.8-.2 1 1 0 0 0 .2-.6V3a2 2 0 0 1 4 0v.1a1 1 0 0 0 1.8.2 1 1 0 0 0 1.8-.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1 1 0 0 0 .2 1.8 1 1 0 0 0 .6.2H21a2 2 0 0 1 0 4h-.1a1 1 0 0 0-.2.6z"/></svg>
           <span>إعدادات الموقع</span>
+        </button>
+        <button class="nav-item" data-tab="reviews">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2l3 6.2 6.8 1-5 4.8 1.2 6.8L12 17.6 6 20.8 7.2 14l-5-4.8 6.8-1z"/></svg>
+          <span>التقييمات</span>
+          <span class="nav-badge" id="reviewsBadge" style="display:none">0</span>
+        </button>
+        <button class="nav-item" data-tab="notifications">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+          <span>التنبيهات</span>
+          <span class="nav-badge" id="notificationsBadge" style="display:none">0</span>
+        </button>
+        <button class="nav-item" data-tab="audit">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>
+          <span>سجل التغييرات</span>
         </button>
       </nav>
 
@@ -151,6 +165,52 @@
         </div>
       </section>
 
+      <!-- Reviews Tab -->
+      <section class="tab-panel" id="tab-reviews">
+        <div class="panel-toolbar">
+          <div class="toolbar-note" id="reviewsCount">0 تقييم</div>
+          <select class="quick-status" id="reviewsFilter" aria-label="تصفية التقييمات">
+            <option value="pending">في انتظار المراجعة</option>
+            <option value="approved">معتمدة</option>
+            <option value="rejected">مرفوضة</option>
+            <option value="all">الكل</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>المنتج</th><th>العميل</th><th>التقييم</th><th>الرأي</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+            <tbody id="reviewsTableBody"><tr><td colspan="6" class="table-empty">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Notifications Tab -->
+      <section class="tab-panel" id="tab-notifications">
+        <div class="panel-toolbar">
+          <div class="toolbar-note" id="notificationsNote">تنبيهات الحالة تُولّد تلقائياً عند تغيير حالة الطلب.</div>
+          <button class="btn btn-outline" id="sendNotificationsBtn">إرسال المعلّق الآن</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>التاريخ</th><th>القناة</th><th>المستلم</th><th>الرسالة</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+            <tbody id="notificationsTableBody"><tr><td colspan="6" class="table-empty">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Audit Tab -->
+      <section class="tab-panel" id="tab-audit">
+        <div class="panel-toolbar">
+          <div class="toolbar-note">سجل بكل تغييرات المنتجات والطلبات والإعدادات (من شغّل تحديث الأمان).</div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>التاريخ</th><th>المستخدم</th><th>العملية</th><th>الجدول</th><th>التفاصيل</th></tr></thead>
+            <tbody id="auditTableBody"><tr><td colspan="5" class="table-empty">جاري التحميل...</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+
       <!-- Settings Tab -->
       <section class="tab-panel" id="tab-settings">
         <form class="settings-form" id="settingsForm">
@@ -184,6 +244,10 @@
               <label class="field full">
                 <span class="field-label">العنوان / المدينة</span>
                 <input class="field-input" name="address" type="text" />
+              </label>
+              <label class="field full">
+                <span class="field-label">رابط الموقع (لروابط التتبع في التنبيهات)</span>
+                <input class="field-input" name="site_url" type="url" placeholder="https://kerolosthabit-1.github.io/Royal-Sleep-Cairo/" />
               </label>
             </div>
           </div>
@@ -418,7 +482,7 @@
   }
 </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=20261221-3"></script>
-  <script src="admin.js?v=20261221-3"></script>
+  <script src="supabase-config.js?v=20261221-4"></script>
+  <script src="admin.js?v=20261221-4"></script>
 </body>
 </html>
