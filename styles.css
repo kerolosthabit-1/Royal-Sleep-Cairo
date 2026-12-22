@@ -3451,3 +3451,37 @@ body.modal-open {
 .review-note.error{color:#b3261e}
 .review-note.success{color:#277a43}
 @media (max-width:600px){ .review-form-row{grid-template-columns:1fr} }
+
+
+/* Compare + Upsell + stock qty */
+.size-btn small.size-qty-note{display:block;font-size:10px;line-height:1.2;opacity:.9;margin-top:2px;font-weight:600}
+.size-btn.is-unavailable{opacity:.45;cursor:not-allowed;text-decoration:line-through}
+.product-card-actions-row{display:flex;gap:8px;flex-wrap:wrap}
+.compare-toggle-btn{border:1px solid #d8d1c7;background:#fff;color:#4e4a45;padding:10px 12px;border-radius:10px;font:inherit;cursor:pointer}
+.compare-toggle-btn.active{background:#f3eee7;border-color:#b89a67;color:#7a5a1f}
+.compare-bar{position:fixed;left:16px;right:16px;bottom:16px;z-index:1200;background:#1f1d1a;color:#fff;border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.22);transform:translateY(140%);opacity:0;pointer-events:none;transition:.25s ease}
+.compare-bar.show{transform:translateY(0);opacity:1;pointer-events:auto}
+.compare-bar-inner{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0}
+.compare-bar-actions{display:flex;gap:8px;flex-wrap:wrap}
+.compare-bar .btn-light{background:#fff;color:#1f1d1a;border-color:#fff}
+.compare-modal{position:fixed;inset:0;z-index:1400;display:none}
+.compare-modal.open{display:block}
+.compare-modal-overlay{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.compare-modal-panel{position:relative;margin:4vh auto;background:#fff;width:min(1100px,calc(100vw - 24px));max-height:92vh;overflow:auto;border-radius:16px;padding:18px}
+.compare-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.compare-table{width:100%;border-collapse:collapse;min-width:680px}
+.compare-table th,.compare-table td{border:1px solid #ece7e0;padding:12px;vertical-align:top;text-align:right}
+.compare-table th{background:#faf8f5;font-weight:700}
+.compare-pimg{width:100%;max-width:180px;aspect-ratio:4/4.6;object-fit:cover;border-radius:10px;background:#f5f2ee}
+.upsell-box{margin-top:14px;padding:14px;border:1px solid #eadfce;background:#fcfaf7;border-radius:12px}
+.upsell-title{margin:0 0 10px;font-size:15px;font-weight:800;color:#3a332a}
+.upsell-list{display:grid;gap:10px}
+.upsell-item{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px;background:#fff;border:1px solid #eee7dd;border-radius:10px}
+.upsell-item-main{display:flex;gap:10px;align-items:center;min-width:0}
+.upsell-item img{width:56px;height:56px;object-fit:cover;border-radius:8px;background:#f3f0ea;flex:0 0 auto}
+.upsell-item-name{font-weight:700;font-size:14px;color:#2f2b27}
+.upsell-item-price{font-size:13px;color:#7a5a1f;font-weight:700}
+.upsell-add{white-space:nowrap;padding:9px 12px}
+.bundle-note{margin-top:10px;padding:10px 12px;background:#f3eee7;color:#6a531f;border-radius:10px;font-size:13px;font-weight:700}
+.cart-bundle-note{margin:8px 0 0;padding:10px 12px;background:#f7f3ec;color:#6a531f;border-radius:10px;font-size:13px}
+@media (max-width:700px){.compare-bar-inner{flex-direction:column;align-items:flex-start}.compare-modal-panel{padding:14px}}

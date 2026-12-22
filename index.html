@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=20261221-9" />
+  <link rel="stylesheet" href="styles.css?v=20261223-1" />
   <meta property="og:title" content="رويال سليب | مراتب فاخرة في مصر">
   <meta property="og:description" content="مراتب فاخرة بتصنيع مصري وجودة عالية. اطلب من الموقع بسهولة مع توصيل لكل المحافظات.">
   <meta property="og:type" content="website">
@@ -751,6 +751,27 @@
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
   </button>
 
+  <!-- Compare bar / modal -->
+  <div class="compare-bar" id="compareBar" aria-hidden="true">
+    <div class="container compare-bar-inner">
+      <span class="compare-bar-text">????????: <strong id="compareCount">0</strong>/3</span>
+      <div class="compare-bar-actions">
+        <button type="button" class="btn btn-light" id="compareClearBtn">???</button>
+        <button type="button" class="btn btn-primary" id="compareOpenBtn">???? ????</button>
+      </div>
+    </div>
+  </div>
+  <div class="compare-modal" id="compareModal" aria-hidden="true">
+    <div class="compare-modal-overlay" id="compareOverlay"></div>
+    <div class="compare-modal-panel" role="dialog" aria-modal="true" aria-label="?????? ????????">
+      <div class="compare-modal-head">
+        <h3>?????? ????????</h3>
+        <button type="button" class="modal-close" id="compareClose" aria-label="?????">?</button>
+      </div>
+      <div class="compare-modal-body" id="compareBody"></div>
+    </div>
+  </div>
+
   <!-- Cart Drawer -->
   <div class="cart-overlay" id="cartOverlay" aria-hidden="true">
     <aside class="cart-drawer" role="dialog" aria-modal="true" aria-label="سلة المشتريات">
@@ -768,9 +789,11 @@
         <!-- عناصر السلة -->
       </div>
 
+      <div id="cartUpsell" style="padding:0 16px 8px;display:none"></div>
       <div class="cart-footer">
+        <div class="cart-total-row" id="cartDiscountRow" style="display:none;color:#7a5a1f;font-size:13px"><span>??? ?????? (10% ??? ????????)</span><span id="cartDiscountValue">- 0 ?.?</span></div>
         <div class="cart-total-row">
-          <span>الإجمالي</span>
+          <span>????????</span>
           <span class="cart-total" id="cartTotal">0 ج.م</span>
         </div>
         <p class="cart-shipping-note" id="cartShippingNote">يتم تأكيد تفاصيل الشحن والدفع عند استلام الطلب.</p>
@@ -850,8 +873,9 @@
         <div class="checkout-summary">
           <p class="checkout-summary-title">ملخص الطلب</p>
           <div id="checkoutSummaryItems" class="checkout-summary-items"></div>
+          <div class="checkout-summary-total" id="checkoutDiscountRow" style="display:none;color:#7a5a1f;font-size:13px"><span>??? ??????</span><span id="checkoutDiscountValue">- 0 ?.?</span></div>
           <div class="checkout-summary-total">
-            <span>الإجمالي</span>
+            <span>????????</span>
             <span id="checkoutSummaryTotal">0 ج.م</span>
           </div>
         </div>
@@ -959,9 +983,9 @@
   }
 </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=20261221-9"></script>
-  <script src="site-data.js?v=20261221-9"></script>
-  <script src="script.js?v=20261221-9"></script>
+  <script src="supabase-config.js?v=20261223-1"></script>
+  <script src="site-data.js?v=20261223-1"></script>
+  <script src="script.js?v=20261223-1"></script>
 </body>
 </html>
 

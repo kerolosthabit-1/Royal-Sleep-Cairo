@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=20261221-9" />
+  <link rel="stylesheet" href="admin.css?v=20261223-1" />
 </head>
 <body>
   <div class="admin-shell">
@@ -138,12 +138,19 @@
         </div>
 
         <div class="stats-grid" id="dashboardStats" style="margin-bottom:16px;">
-          <div class="stat-card"><div class="stat-label">الطلبات</div><div class="stat-value" id="statOrders">0</div></div>
-          <div class="stat-card"><div class="stat-label">طلبات جديدة</div><div class="stat-value" id="statNewOrders">0</div></div>
-          <div class="stat-card"><div class="stat-label">جاري الشحن</div><div class="stat-value" id="statShipped">0</div></div>
-          <div class="stat-card"><div class="stat-label">تم التسليم</div><div class="stat-value" id="statDelivered">0</div></div>
-          <div class="stat-card"><div class="stat-label">إجمالي المبيعات</div><div class="stat-value" id="statSales">0</div></div>
-          <div class="stat-card"><div class="stat-label">منتجات مفعلة</div><div class="stat-value" id="statProducts">0</div></div>
+          <div class="stat-card"><div class="stat-label">???????</div><div class="stat-value" id="statOrders">0</div></div>
+          <div class="stat-card"><div class="stat-label">????? ?????</div><div class="stat-value" id="statNewOrders">0</div></div>
+          <div class="stat-card"><div class="stat-label">???? ?????</div><div class="stat-value" id="statShipped">0</div></div>
+          <div class="stat-card"><div class="stat-label">?? ???????</div><div class="stat-value" id="statDelivered">0</div></div>
+          <div class="stat-card"><div class="stat-label">?????? ????????</div><div class="stat-value" id="statSales">0</div></div>
+          <div class="stat-card"><div class="stat-label">?????? ????</div><div class="stat-value" id="statProducts">0</div></div>
+          <div class="stat-card"><div class="stat-label">?????? 7 ????</div><div class="stat-value" id="statSales7">0</div></div>
+          <div class="stat-card"><div class="stat-label">?????? 30 ???</div><div class="stat-value" id="statSales30">0</div></div>
+          <div class="stat-card"><div class="stat-label">????? ?????</div><div class="stat-value" id="statAvgOrder">0</div></div>
+        </div>
+        <div class="panel-card" style="margin-bottom:16px;">
+          <div class="panel-card-head"><h3 class="panel-card-title">???? ???????? ?????</h3></div>
+          <div class="table-wrap" style="margin:0;border:none;"><table class="data-table"><thead><tr><th>??????</th><th>??????</th><th>???????</th></tr></thead><tbody id="topProductsBody"><tr><td colspan="3" class="table-empty">?? ???? ?????? ???.</td></tr></tbody></table></div>
         </div>
         <div class="table-wrap">
           <table class="data-table">
@@ -470,6 +477,10 @@
           <span class="field-label">البريد الإلكتروني</span>
           <input class="field-input" type="email" name="email" required placeholder="admin@example.com" autocomplete="username" />
         </label>
+          <label class="field full">
+            <span class="field-label">?????? ?????? (Upsell) - IDs ?????? ??????</span>
+            <input class="field-input" id="p_related_ids" name="related_ids" type="text" placeholder="uuid1, uuid2" />
+            <span class="field-hint">???????: ???? ?????? ?? "?????? ????". ?? ???? ?????? ?????? ?????? ?? ??? ?????.</span>
         <label class="field">
           <span class="field-label">كلمة المرور</span>
           <input class="field-input" type="password" name="password" required placeholder="••••••••" autocomplete="current-password" />
@@ -493,7 +504,7 @@
   }
 </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=20261221-9"></script>
-  <script src="admin.js?v=20261221-9"></script>
+  <script src="supabase-config.js?v=20261223-1"></script>
+  <script src="admin.js?v=20261223-1"></script>
 </body>
 </html>

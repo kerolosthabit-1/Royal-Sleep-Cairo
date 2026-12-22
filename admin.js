@@ -308,7 +308,7 @@
     });
   }
 
-  function normalizeSizeItems(rawSizes) {
+    function normalizeSizeItems(rawSizes) {
     const arr = Array.isArray(rawSizes) ? rawSizes : parseSizes(rawSizes);
     return arr.map(item => {
       if (item && typeof item === 'object') {
@@ -316,14 +316,15 @@
           label: String(item.label || item.size || item.name || '').trim(),
           price: (item.price === undefined || item.price === null || item.price === '') ? '' : Number(item.price),
           oldPrice: (item.oldPrice === undefined || item.oldPrice === null || item.oldPrice === '') ? '' : Number(item.oldPrice),
+          qty: (item.qty === undefined || item.qty === null || item.qty === '') ? '' : Math.max(0, Math.floor(Number(item.qty))),
         };
       }
       const str = String(item || '').trim();
       if (!str) return null;
       const m = str.match(/^(.+?)(?:\s*(?:=|:|\||-)\s*)(\d+(?:\.\d+)?)(?:\s*(?:\||,)\s*(\d+(?:\.\d+)?))?\s*$/);
-      if (m) return { label: m[1].trim(), price: Number(m[2]), oldPrice: m[3] ? Number(m[3]) : '' };
-      return { label: str, price: '', oldPrice: '' };
-    }).filter(x => x && (x.label !== '' || x.price !== '' || x.oldPrice !== ''));
+      if (m) return { label: m[1].trim(), price: Number(m[2]), oldPrice: m[3] ? Number(m[3]) : '', qty: '' };
+      return { label: str, price: '', oldPrice: '', qty: '' };
+    }).filter(x => x && (x.label !== '' || x.price !== '' || x.oldPrice !== '' || x.qty !== ''));
   }
 
   function readSizeRows() {
@@ -332,7 +333,8 @@
     return $$('.size-row', wrap).map(row => ({
       label: row.querySelector('[data-size-label]')?.value.trim() || '',
       price: row.querySelector('[data-size-price]')?.value ?? '',
-      oldPrice: row.querySelector('[data-size-old-price]')?.value ?? ''
+      oldPrice: row.querySelector('[data-size-old-price]')?.value ?? '',
+      qty: row.querySelector('[data-size-qty]')?.value ?? ''
     }));
   }
 
@@ -345,22 +347,23 @@
             return {
               label: String(it.label || '').trim(),
               price: (it.price === undefined || it.price === null) ? '' : it.price,
-              oldPrice: (it.oldPrice === undefined || it.oldPrice === null) ? '' : it.oldPrice
+              oldPrice: (it.oldPrice === undefined || it.oldPrice === null) ? '' : it.oldPrice,
+              qty: (it.qty === undefined || it.qty === null) ? '' : it.qty,
             };
           }
-          // string token
           const n = normalizeSizeItems([it]);
-          return n[0] || { label: String(it || ''), price: '', oldPrice: '' };
+          return n[0] || { label: String(it || ''), price: '', oldPrice: '', qty: '' };
         })
-      : [{ label: '', price: '', oldPrice: '' }];
-    const list = normalized.length ? normalized : [{ label: '', price: '', oldPrice: '' }];
+      : [{ label: '', price: '', oldPrice: '', qty: '' }];
+    const list = normalized.length ? normalized : [{ label: '', price: '', oldPrice: '', qty: '' }];
 
     wrap.innerHTML = list.map((item) =>
       '<div class="size-row" data-size-row>' +
-        '<div><span class="field-label">المقاس</span><input class="field-input" data-size-label placeholder="مثال: 100 × 195" value="' + esc(item.label || '') + '"></div>' +
-        '<div><span class="field-label">السعر (ج.م)</span><input class="field-input" data-size-price type="number" min="0" step="0.01" placeholder="0" value="' + (item.price === '' || item.price === undefined ? '' : esc(item.price)) + '"></div>' +
-        '<div><span class="field-label">قبل الخصم (اختياري)</span><input class="field-input" data-size-old-price type="number" min="0" step="0.01" placeholder="—" value="' + (item.oldPrice === '' || item.oldPrice === undefined ? '' : esc(item.oldPrice)) + '"></div>' +
-        '<button type="button" class="size-row-remove" data-remove-size-row>حذف</button>' +
+        '<div><span class="field-label">??????</span><input class="field-input" data-size-label placeholder="????: 100 x 195" value="' + esc(item.label || '') + '"></div>' +
+        '<div><span class="field-label">????? (?.?)</span><input class="field-input" data-size-price type="number" min="0" step="0.01" placeholder="0" value="' + (item.price === '' || item.price === undefined ? '' : esc(item.price)) + '"></div>' +
+        '<div><span class="field-label">??? ?????</span><input class="field-input" data-size-old-price type="number" min="0" step="0.01" placeholder="-" value="' + (item.oldPrice === '' || item.oldPrice === undefined ? '' : esc(item.oldPrice)) + '"></div>' +
+        '<div><span class="field-label">?????? (????=?????)</span><input class="field-input" data-size-qty type="number" min="0" step="1" placeholder="?" value="' + (item.qty === '' || item.qty === undefined ? '' : esc(item.qty)) + '"></div>' +
+        '<button type="button" class="size-row-remove" data-remove-size-row>???</button>' +
       '</div>'
     ).join('');
 
@@ -376,7 +379,7 @@
         syncSizesHidden();
       });
     });
-    $$('[data-size-label],[data-size-price],[data-size-old-price]', wrap).forEach(inp => {
+    $$('[data-size-label],[data-size-price],[data-size-old-price],[data-size-qty]', wrap).forEach(inp => {
       inp.addEventListener('input', syncSizesHidden);
     });
     syncSizesHidden();
@@ -387,14 +390,19 @@
     const items = [];
     rows.forEach(row => {
       const label = String(row.label || '').trim();
+      if (!label) return;
       const priceRaw = row.price;
       const oldRaw = row.oldPrice;
-      if (!label) return; // only save rows with a label
+      const qtyRaw = row.qty;
       const hasPrice = priceRaw !== '' && priceRaw !== null && priceRaw !== undefined && Number.isFinite(Number(priceRaw));
       const hasOld = oldRaw !== '' && oldRaw !== null && oldRaw !== undefined && Number.isFinite(Number(oldRaw));
-      if (hasPrice && hasOld) items.push(label + '=' + Number(priceRaw) + '|' + Number(oldRaw));
-      else if (hasPrice) items.push(label + '=' + Number(priceRaw));
-      else items.push(label);
+      const hasQty = qtyRaw !== '' && qtyRaw !== null && qtyRaw !== undefined && Number.isFinite(Number(qtyRaw));
+      const obj = { label };
+      if (hasPrice) obj.price = Number(priceRaw);
+      if (hasOld) obj.oldPrice = Number(oldRaw);
+      if (hasQty) obj.qty = Math.max(0, Math.floor(Number(qtyRaw)));
+      if (!hasPrice && !hasOld && !hasQty) { items.push(label); return; }
+      items.push(obj);
     });
     return items;
   }
@@ -408,15 +416,14 @@
   function addSizeRow() {
     const wrap = $('sizesEditor');
     if (!wrap) return;
-    // preserve current in-progress values (including rows without label)
     const current = readSizeRows();
-    current.push({ label: '', price: '', oldPrice: '' });
+    current.push({ label: '', price: '', oldPrice: '', qty: '' });
     renderSizeRows(current);
     const last = wrap.querySelector('.size-row:last-child input[data-size-label]');
     if (last) last.focus();
   }
 
-  function openProductModal(productId = null) {
+function openProductModal(productId = null) {
     state.editingProductId = productId;
     const modal = $('productModal');
     const form = $('productForm');
@@ -439,6 +446,7 @@
       $('p_sort_order').value = p.sort_order ?? 100;
       $('p_is_active').value = String(p.is_active !== false);
       if ($('p_stock_status')) $('p_stock_status').value = p.stock_status || 'in_stock';
+      if ($('p_related_ids')) $('p_related_ids').value = Array.isArray(p.related_ids) ? p.related_ids.join(',') : (p.related_ids || '');
       $('p_image_url').value = p.image_url || '';
       setGalleryItems(Array.isArray(p.gallery) && p.gallery.length ? p.gallery : (p.image_url ? [{type:'image', url:p.image_url}] : []));
       if ($('p_video_url')) $('p_video_url').value = p.video_url || '';
@@ -453,6 +461,7 @@
       $('p_sort_order').value = 100;
       $('p_is_active').value = 'true';
       if ($('p_stock_status')) $('p_stock_status').value = 'in_stock';
+      if ($('p_related_ids')) $('p_related_ids').value = '';
       $('p_image_url').value = '';
       if ($('p_video_url')) $('p_video_url').value = '';
       if ($('p_gallery_json')) $('p_gallery_json').value = '[]';
@@ -728,18 +737,41 @@
     });
   }
 
-  function updateStats() {
+    function updateStats() {
     const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
     const valid = state.orders.filter(o => o.status !== 'cancelled');
+    const now = Date.now();
+    const sumSince = (days) => valid.filter(o => (now - new Date(o.created_at).getTime()) <= days*86400000).reduce((s2,o)=>s2+(Number(o.total)||0),0);
     set('statOrders', state.orders.length.toLocaleString('ar-EG'));
     set('statNewOrders', state.orders.filter(o => o.status === 'new').length.toLocaleString('ar-EG'));
     set('statShipped', state.orders.filter(o => o.status === 'shipped').length.toLocaleString('ar-EG'));
     set('statDelivered', state.orders.filter(o => o.status === 'delivered').length.toLocaleString('ar-EG'));
-    set('statSales', fmtMoney(valid.reduce((s, o) => s + (Number(o.total) || 0), 0)));
+    const totalSales = valid.reduce((s2, o) => s2 + (Number(o.total) || 0), 0);
+    set('statSales', fmtMoney(totalSales));
     set('statProducts', state.products.filter(p => p.is_active).length.toLocaleString('ar-EG'));
+    set('statSales7', fmtMoney(sumSince(7)));
+    set('statSales30', fmtMoney(sumSince(30)));
+    set('statAvgOrder', fmtMoney(valid.length ? Math.round(totalSales / valid.length) : 0));
+    renderTopProducts(valid);
   }
 
-  function csvCell(v) {
+  function renderTopProducts(validOrders){
+    const body = $('topProductsBody');
+    if (!body) return;
+    const map = new Map();
+    (validOrders || []).forEach(o => (o.items || []).forEach(it => {
+      const key = String(it.name || it.id || '????');
+      const prev = map.get(key) || { name: key, qty: 0, revenue: 0 };
+      prev.qty += Number(it.qty) || 0;
+      prev.revenue += (Number(it.price) || 0) * (Number(it.qty) || 0);
+      map.set(key, prev);
+    }));
+    const rows = Array.from(map.values()).sort((x,y)=>y.qty-x.qty || y.revenue-x.revenue).slice(0,5);
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="3" class="table-empty">?? ???? ?????? ???.</td></tr>'; return; }
+    body.innerHTML = rows.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + r.qty.toLocaleString('ar-EG') + '</td><td>' + fmtMoney(r.revenue) + '</td></tr>').join('');
+  }
+
+function csvCell(v) {
     let s = String(v ?? '');
     // منع تنفيذ الصيغ عند فتح الملف في Excel
     if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;

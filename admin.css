@@ -796,7 +796,7 @@ select.field-input {
 
 /* Sizes editor */
 .sizes-editor { display: flex; flex-direction: column; gap: 10px; }
-.size-row { display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(110px, 0.8fr) minmax(110px, 0.8fr) auto; gap: 10px; align-items: end; padding: 12px; border: 1px solid #ece7df; background: #fcfbf9; border-radius: 10px; }
+.size-row { display: grid; grid-template-columns: minmax(120px, 1.1fr) minmax(100px, 0.7fr) minmax(100px, 0.7fr) minmax(90px, 0.6fr) auto; gap: 10px; align-items: end; padding: 12px; border: 1px solid #ece7df; background: #fcfbf9; border-radius: 10px; }
 .size-row .field-label { font-size: 11px; margin-bottom: 6px; display:block; color:#6a655f; }
 .size-row .field-input { width: 100%; }
 .size-row-remove { height: 42px; padding: 0 12px; border: 1px solid #eadfda; background: #fff; color: #a24a3b; border-radius: 8px; cursor: pointer; font-family: inherit; }
