@@ -93,7 +93,7 @@
       btn.textContent = on ? '??? ????????' : '????';
     });
   }
-function compareRows(items){
+  function compareRows(items){
     const row = (label, getter) => '<tr><th>'+esc(label)+'</th>' + items.map(p=>'<td>'+getter(p)+'</td>').join('') + '</tr>';
     const fmtSizes = (p)=> normalizeSizeVariants(p).map(v=>esc(v.label)+' ? '+formatPrice(v.price)+' '+esc(CONFIG.currency||'?.?')+(v.qty===0?' (??? ????)':(v.qty===1?' (??? ????)':(v.qty>1&&v.qty<=3?' (????? '+v.qty+')':'')))).join('<br>') || '?';
     const price = (p)=>{ const vs=normalizeSizeVariants(p); return (vs.length? '???? ?? ' : '') + formatPrice(vs.length?productMinPrice(p,vs):(Number(p.price)||0)) + ' ' + esc(CONFIG.currency||'?.?'); };
@@ -107,7 +107,7 @@ function compareRows(items){
       + row('?????', p=>'<button type="button" class="btn btn-primary" data-open-product="'+esc(p.id)+'">??? ??????</button>')
       + '</tbody></table></div>';
   }
-  function openCompare(){
+function openCompare(){
     const items = compareIds.map(id=> getProductById(id)).filter(Boolean);
     if(items.length < 2){ showToast('???? ?????? ??? ????? ????????'); return; }
     const modal=$('compareModal'); const body=$('compareBody');
@@ -1841,11 +1841,11 @@ function formatPrice(n) {
     body.innerHTML = ''
       + '<p class="product-category">'+esc(p.categoryLabel||'')+'</p>'
       + '<h2 class="product-name">'+esc(p.name)+'</h2>'
-      + (out?'<div class="stock-badge out">غير متاح حالياً</div>':'')
+      + (out?'??? ????? ??????':'??? ?????')
       + '<p class="product-tagline" style="white-space:pre-line">'+esc(p.tagline||'')+'</p>'
       + '<div class="product-meta" style="margin:14px 0"><span class="product-price" id="price-'+esc(p.id)+'-modal"><span class="price-prefix">'+(hasVariants?'???? ??':'?????')+'</span> <strong class="price-amount">'+formatPrice(displayPrice)+'</strong> <span class="price-currency">'+esc(CONFIG.currency||'ج.م')+'</span></span></div>'
       + '<div class="product-actions">'+sizeSelect
-      + '<button type="button" class="btn btn-primary product-add" data-add="'+esc(p.id)+'" '+(out?'disabled':'')+'><span>'+(out?'??? ????? ??????':'??? ?????')+'</span></button>'
+      + '<button type="button" class="btn btn-primary product-add" data-add="'+esc(p.id)+'" '+(out?'??? ????? ??????':'??? ?????')+'><span>'+(out?'??? ????? ??????':'??? ?????')+'</span></button>'
       + '<button type="button" class="btn btn-light" id="modalCompareBtn">'+(inCompare(p.id)?'??? ???????':'??? ???????')+'</button>'
       + '</div>'
       + (function(){ const rel=getRelatedProducts(p,3); if(!rel.length) return ''; return '<div class="upsell-box"><h4 class="upsell-title">?????? ????</h4><div class="upsell-list">'+rel.map(function(r){ return '<div class="upsell-item"><div class="upsell-item-main"><img src="'+esc(r.image||'')+'" alt="'+esc(r.name||'')+'" loading="lazy" decoding="async"><div><div class="upsell-item-name">'+esc(r.name||'')+'</div><div class="upsell-item-price">'+(r.hasVariants?'?? ':'')+formatPrice(r.minPrice)+' '+esc(CONFIG.currency||'?.?')+'</div></div></div><button type="button" class="btn btn-primary upsell-add" data-upsell-add="'+esc(r.id)+'">????? ?????</button></div>'; }).join('')+'</div><div class="bundle-note">???? ????? + ???? ???? ????? ??? ??? ???? ??? ??????.</div></div>'; })()
