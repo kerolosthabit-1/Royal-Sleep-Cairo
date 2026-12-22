@@ -1411,6 +1411,8 @@ function formatPrice(n) {
 
     const pr = cartPricing();
     if (totalEl) totalEl.textContent = money(pr.total);
+    const discEl = $('cartDiscountRow');
+    if (discEl) { discEl.style.display = pr.discount>0 ? '' : 'none'; const v=$('cartDiscountValue'); if(v) v.textContent = '- ' + money(pr.discount); }
     const cd = $('checkoutDiscountRow');
     if (cd) { cd.style.display = pr.discount>0 ? '' : 'none'; const v=$('checkoutDiscountValue'); if(v) v.textContent='- '+money(pr.discount); }
     renderCartUpsell();
@@ -1844,7 +1846,7 @@ function formatPrice(n) {
       + '<div class="product-meta" style="margin:14px 0"><span class="product-price" id="price-'+esc(p.id)+'-modal"><span class="price-prefix">'+(hasVariants?'???? ??':'?????')+'</span> <strong class="price-amount">'+formatPrice(displayPrice)+'</strong> <span class="price-currency">'+esc(CONFIG.currency||'ج.م')+'</span></span></div>'
       + '<div class="product-actions">'+sizeSelect
       + '<button type="button" class="btn btn-primary product-add" data-add="'+esc(p.id)+'" '+(out?'disabled':'')+'><span>'+(out?'??? ????? ??????':'??? ?????')+'</span></button>'
-      + '<button type="button" class="btn btn-light" id="modalCompareBtn">'+(inCompare(p.id)?'??? ????????':'??? ????????')+'</button>'
+      + '<button type="button" class="btn btn-light" id="modalCompareBtn">'+(inCompare(p.id)?'??? ???????':'??? ???????')+'</button>'
       + '</div>'
       + (function(){ const rel=getRelatedProducts(p,3); if(!rel.length) return ''; return '<div class="upsell-box"><h4 class="upsell-title">?????? ????</h4><div class="upsell-list">'+rel.map(function(r){ return '<div class="upsell-item"><div class="upsell-item-main"><img src="'+esc(r.image||'')+'" alt="'+esc(r.name||'')+'" loading="lazy" decoding="async"><div><div class="upsell-item-name">'+esc(r.name||'')+'</div><div class="upsell-item-price">'+(r.hasVariants?'?? ':'')+formatPrice(r.minPrice)+' '+esc(CONFIG.currency||'?.?')+'</div></div></div><button type="button" class="btn btn-primary upsell-add" data-upsell-add="'+esc(r.id)+'">????? ?????</button></div>'; }).join('')+'</div><div class="bundle-note">???? ????? + ???? ???? ????? ??? ??? ???? ??? ??????.</div></div>'; })()
       + renderReviewsBlock(p);
@@ -1880,7 +1882,7 @@ function formatPrice(n) {
         const realId = id || (add ? add.getAttribute('data-add') : '');
         if(!realId) return;
         toggleCompare(realId);
-        compareBtn.textContent = inCompare(realId)?'??? ????????':'??? ????????';
+        compareBtn.textContent = inCompare(realId)?'??? ???????':'??? ???????';
       });
     }
     root.querySelectorAll('[data-upsell-add]').forEach(function(btn){
