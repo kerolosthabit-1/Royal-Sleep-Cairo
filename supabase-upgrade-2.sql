@@ -41,6 +41,43 @@ create policy "Admin read allowlist" on public.admin_allowlist
 -- مثال لإضافة أدمن (بدّل بالإيميل الحقيقي):
 -- insert into public.admin_allowlist (email, note) values ('admin@royalsleepmattress.com', 'الأدمن الرئيسي') on conflict do nothing;
 
+-- إضافة/حذف إيميل أدمن من داخل لوحة التحكم (بدون فتح SQL Editor)
+create or replace function public.add_admin_email(p_email text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_email text := lower(trim(coalesce(p_email, '')));
+begin
+  if not public.is_admin() then raise exception 'not_allowed'; end if;
+  if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then raise exception 'invalid_email'; end if;
+  insert into public.admin_allowlist (email, note)
+  values (v_email, 'مضاف من لوحة التحكم')
+  on conflict (email) do nothing;
+  return true;
+end;
+$$;
+revoke all on function public.add_admin_email(text) from public;
+grant execute on function public.add_admin_email(text) to authenticated;
+
+create or replace function public.remove_admin_email(p_email text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if not public.is_admin() then raise exception 'not_allowed'; end if;
+  if (select count(*) from public.admin_allowlist) <= 1 then raise exception 'cannot_remove_last_admin'; end if;
+  delete from public.admin_allowlist where lower(email) = lower(trim(coalesce(p_email, '')));
+  return true;
+end;
+$$;
+revoke all on function public.remove_admin_email(text) from public;
+grant execute on function public.remove_admin_email(text) to authenticated;
+
 -- ------------------------------------------------------------
 -- 2) استبدال سياسات الأدمن بفحص الـ allow-list
 -- ------------------------------------------------------------

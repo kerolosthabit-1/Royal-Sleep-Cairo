@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="admin.css?v=20261221-4" />
+  <link rel="stylesheet" href="admin.css?v=20261221-5" />
 </head>
 <body>
   <div class="admin-shell">
@@ -301,6 +301,17 @@
             <span class="form-note" id="settingsNote"></span>
           </div>
         </form>
+
+        <div class="settings-card" style="margin-top:18px">
+          <h2 class="settings-card-title">إيميلات الأدمن (صلاحية الدخول)</h2>
+          <p class="form-note" style="margin-bottom:12px">اكتب الإيميل اللي بتدخل بيه لوحة التحكم واضغط «إضافة». من بعدها أي حساب مش في القائمة هيتمنع من الدخول. لو حصلت مشكلة، احتفظ بالإيميل ده وحده في القائمة.</p>
+          <div class="admin-emails-list" id="adminEmailsList">جاري التحميل...</div>
+          <div class="admin-emails-add">
+            <input class="field-input" id="newAdminEmail" type="email" placeholder="admin@example.com" autocomplete="off" />
+            <button type="button" class="btn btn-primary" id="addAdminEmailBtn">إضافة إيميل أدمن</button>
+          </div>
+          <div class="form-note" id="adminEmailsNote" aria-live="polite"></div>
+        </div>
       </section>
     </main>
   </div>
@@ -482,7 +493,7 @@
   }
 </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase-config.js?v=20261221-4"></script>
-  <script src="admin.js?v=20261221-4"></script>
+  <script src="supabase-config.js?v=20261221-5"></script>
+  <script src="admin.js?v=20261221-5"></script>
 </body>
 </html>

@@ -1157,6 +1157,63 @@
   }
 
   // -----------------------------
+  // Admin allow-list (manage from UI)
+  // -----------------------------
+  async function loadAdminEmails() {
+    const box = $('adminEmailsList');
+    if (!box) return;
+    const { data, error } = await state.supabase.from('admin_allowlist').select('email, note, created_at').order('created_at');
+    if (error) {
+      if (/does not exist|PGRST205|404/i.test(String(error.message || ''))) {
+        box.textContent = 'شغّل ملف supabase-upgrade-2.sql أولاً لتفعيل إدارة إيميلات الأدمن.';
+      } else {
+        box.textContent = 'تعذر تحميل القائمة: ' + error.message;
+      }
+      return;
+    }
+    const list = data || [];
+    if (!list.length) {
+      box.innerHTML = '<span class="admin-email-chip empty">القائمة فارغة حالياً — أي حساب مسجّل يستطيع الدخول. أضف إيميلك الآن لتقفيل الباقي.</span>';
+      return;
+    }
+    box.innerHTML = list.map(a =>
+      `<span class="admin-email-chip" dir="ltr"><span>${esc(a.email)}</span><button type="button" data-remove-admin="${esc(a.email)}" aria-label="حذف">×</button></span>`
+    ).join('');
+    $$('[data-remove-admin]', box).forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const note = $('adminEmailsNote');
+        const email = btn.getAttribute('data-remove-admin');
+        const { error: err } = await state.supabase.rpc('remove_admin_email', { p_email: email });
+        if (err) { if (note) { note.textContent = 'تعذر الحذف: ' + err.message; note.className = 'form-note error'; } return; }
+        if (note) { note.textContent = 'تم حذف الإيميل من القائمة'; note.className = 'form-note success'; }
+        loadAdminEmails();
+      });
+    });
+  }
+
+  async function addAdminEmail() {
+    const input = $('newAdminEmail');
+    const note = $('adminEmailsNote');
+    const email = (input?.value || '').trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (note) { note.textContent = 'اكتب إيميل صحيح أولاً.'; note.className = 'form-note error'; }
+      return;
+    }
+    const btn = $('addAdminEmailBtn');
+    if (btn) btn.disabled = true;
+    const { error } = await state.supabase.rpc('add_admin_email', { p_email: email });
+    if (btn) btn.disabled = false;
+    if (error) {
+      if (note) { note.textContent = 'تعذر الإضافة: ' + error.message + ' (تأكد إنك شغّلت supabase-upgrade-2.sql)'; note.className = 'form-note error'; }
+      return;
+    }
+    if (input) input.value = '';
+    if (note) { note.textContent = 'تمت الإضافة. بقى الإيميلات الموجودة في القائمة فقط هتقدر تدخل الأدمن.'; note.className = 'form-note success'; }
+    showToast('تمت إضافة إيميل الأدمن');
+    loadAdminEmails();
+  }
+
+  // -----------------------------
   // Settings
   // -----------------------------
   async function loadSettings() {
@@ -1254,7 +1311,7 @@
   // -----------------------------
   async function loadAll() {
     hideAlert();
-    await Promise.all([loadSettings(), loadProducts(), loadOrders(), loadReviews(), loadNotifications(), loadAudit()]);
+    await Promise.all([loadSettings(), loadProducts(), loadOrders(), loadReviews(), loadNotifications(), loadAudit(), loadAdminEmails()]);
   }
 
   // -----------------------------
@@ -1363,6 +1420,8 @@
 
     // Settings
     $('settingsForm').addEventListener('submit', saveSettings);
+    const addAdminBtn = $('addAdminEmailBtn');
+    if (addAdminBtn) addAdminBtn.addEventListener('click', addAdminEmail);
 
     // Close modals on backdrop/escape
     $('productModal').addEventListener('click', (e) => { if (e.target === $('productModal')) closeProductModal(); });
