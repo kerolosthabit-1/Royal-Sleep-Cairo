@@ -928,7 +928,7 @@ function formatPrice(n) {
     const oldPrice = !hasVariants && p.oldPrice ? Number(p.oldPrice) : null;
     const discountPct = (oldPrice && displayPrice && oldPrice > displayPrice) ? Math.round(((oldPrice - displayPrice) / oldPrice) * 100) : 0;
     const out = String(p.stockStatus || 'in_stock') === 'out_of_stock';
-    const pricePrefix = hasVariants ? 'يبدأ من' : 'السعر';
+    const pricePrefix = hasVariants ? '???? ??' : '?????';
     const sizeButtons = variants.map(function(v){
       return '<button type="button" class="size-btn" data-size-for="' + esc(p.id) + '" data-size-value="' + esc(v.label) + '" data-size-price="' + esc(String(v.price)) + '" data-size-old-price="' + esc(v.oldPrice != null ? String(v.oldPrice) : '') + '" aria-pressed="false">' + esc(v.label) + '</button>';
     }).join('');
@@ -977,7 +977,7 @@ function formatPrice(n) {
       +     '<div class="product-actions">'
       +       sizeSelect
       +       '<button type="button" class="btn btn-primary product-add" data-add="' + esc(p.id) + '"' + (out ? ' disabled aria-disabled="true"' : '') + '>'
-      +         '<span>' + (out ? 'غير متاح حالياً' : 'أضف للسلة') + '</span>'
+      +         '<span>' + (out ? '??? ????? ??????' : '??? ?????') + '</span>'
       +         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 8V6a6 6 0 1 1 12 0v2"/><path d="M3 8h18l-1 13H4L3 8z"/></svg>'
       +       '</button>'
       +       '<button type="button" class="btn btn-outline quick-view-btn" data-open-product="' + esc(p.id) + '">??????</button>'
@@ -1846,7 +1846,7 @@ function formatPrice(n) {
       + '<div class="product-meta" style="margin:14px 0"><span class="product-price" id="price-'+esc(p.id)+'-modal"><span class="price-prefix">'+(hasVariants?'???? ??':'?????')+'</span> <strong class="price-amount">'+formatPrice(displayPrice)+'</strong> <span class="price-currency">'+esc(CONFIG.currency||'ج.م')+'</span></span></div>'
       + '<div class="product-actions">'+sizeSelect
       + '<button type="button" class="btn btn-primary product-add" data-add="'+esc(p.id)+'" '+(out?'??? ????? ??????':'??? ?????')+'><span>'+(out?'??? ????? ??????':'??? ?????')+'</span></button>'
-      + '<button type="button" class="btn btn-light" id="modalCompareBtn">'+(inCompare(p.id)?'??? ???????':'??? ???????')+'</button>'
+      + '<button type="button" class="btn btn-light" id="modalCompareBtn">'+(inCompare(p.id)?'??? ????????':'??? ????????')+'</button>'
       + '</div>'
       + (function(){ const rel=getRelatedProducts(p,3); if(!rel.length) return ''; return '<div class="upsell-box"><h4 class="upsell-title">?????? ????</h4><div class="upsell-list">'+rel.map(function(r){ return '<div class="upsell-item"><div class="upsell-item-main"><img src="'+esc(r.image||'')+'" alt="'+esc(r.name||'')+'" loading="lazy" decoding="async"><div><div class="upsell-item-name">'+esc(r.name||'')+'</div><div class="upsell-item-price">'+(r.hasVariants?'?? ':'')+formatPrice(r.minPrice)+' '+esc(CONFIG.currency||'?.?')+'</div></div></div><button type="button" class="btn btn-primary upsell-add" data-upsell-add="'+esc(r.id)+'">????? ?????</button></div>'; }).join('')+'</div><div class="bundle-note">???? ????? + ???? ???? ????? ??? ??? ???? ??? ??????.</div></div>'; })()
       + renderReviewsBlock(p);
