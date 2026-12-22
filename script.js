@@ -392,6 +392,7 @@
     trackOverlay.setAttribute('aria-hidden', 'false');
     document.body.classList.add('modal-open');
     if (idField) setTimeout(() => idField.focus(), 80);
+    if (prefillCode) runTrack();
     refreshMyOrders(false);
     clearInterval(openTrack._timer);
     openTrack._timer = setInterval(() => { if (trackOverlay.classList.contains('open')) refreshMyOrders(false); }, 30000);
