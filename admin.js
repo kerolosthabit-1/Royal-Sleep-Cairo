@@ -887,6 +887,7 @@
         <button class="btn btn-light" id="copyTrackLinkBtn" type="button">نسخ رابط تتبع الطلب</button>
         <a class="btn btn-light" id="whatsappCustomerBtn" target="_blank" rel="noopener"
            href="${esc('https://wa.me/' + String(o.phone || '').replace(/[^0-9]/g, '') + '?text=' + encodeURIComponent('مرحباً ' + (o.customer_name || '') + '، حالة طلبك رقم ' + orderCode(o.id) + ' الآن: ' + statusLabel(o.status)[0] + '. يمكنك متابعة الطلب من موقع رويال سليب.'))}">واتساب العميل</a>
+        <button class="btn btn-danger-soft" id="deleteOrderBtn" type="button">حذف الطلب</button>
       </div>
       <div class="order-total-row">
         <span>الإجمالي</span>
@@ -914,12 +915,30 @@
     if (saveBtn) saveBtn.addEventListener('click', () => saveOrderDetails(o.id));
     const copyLinkBtn = $('copyTrackLinkBtn');
     if (copyLinkBtn) copyLinkBtn.addEventListener('click', async () => {
-      const url = location.origin + location.pathname + '?track=' + orderCode(o.id);
+      const url = location.origin + location.pathname + '?track=' + (o.tracking_token || orderCode(o.id));
       const ok = await copyToClipboard(url);
       showToast(ok ? 'تم نسخ رابط التتبع' : 'تعذر النسخ');
     });
+    const delBtn = $('deleteOrderBtn');
+    if (delBtn) delBtn.addEventListener('click', () => deleteOrder(o.id));
 
     $('orderModal').classList.add('open');
+  }
+
+  async function deleteOrder(orderId) {
+    const o = state.orders.find(x => x.id === orderId);
+    const label = o ? ('#' + orderCode(o.id) + ' (' + (o.customer_name || '') + ')') : '';
+    if (!window.confirm('هل أنت متأكد من حذف الطلب ' + label + '؟ لا يمكن التراجع عن هذه الخطوة.')) return;
+    const { error } = await state.supabase.from('orders').delete().eq('id', orderId);
+    if (error) {
+      showToast('تعذر الحذف: ' + error.message + ( /row-level security/i.test(error.message) ? ' (شغّل policy الحذف في supabase-upgrade-2.sql)' : '' ));
+      return;
+    }
+    state.orders = state.orders.filter(x => x.id !== orderId);
+    closeOrderModal();
+    renderOrders();
+    updateOrdersBadge();
+    showToast('تم حذف الطلب');
   }
 
   function closeOrderModal() {

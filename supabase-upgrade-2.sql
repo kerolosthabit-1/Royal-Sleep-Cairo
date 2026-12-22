@@ -109,6 +109,10 @@ drop policy if exists "Admin update orders" on public.orders;
 create policy "Admin update orders" on public.orders
   for update using (public.is_admin()) with check (public.is_admin());
 
+drop policy if exists "Admin delete orders" on public.orders;
+create policy "Admin delete orders" on public.orders
+  for delete using (public.is_admin());
+
 -- ------------------------------------------------------------
 -- 3) حقول جديدة: إيميل العميل + رابط الموقع + توكن تتبع عشوائي
 -- ------------------------------------------------------------
