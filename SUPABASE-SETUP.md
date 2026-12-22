@@ -144,7 +144,9 @@ window.SUPABASE_CONFIG = {
 > شغّل `supabase-upgrade-2.sql` كامل في Supabase SQL Editor **بعد** `supabase-setup.sql` (بما فيه القسم 9).
 
 ### 1) تحديد أدمن معيّن (Allow-list)
-بعد تشغيل الملف، افتح **Table Editor > admin_allowlist** وأضف إيميل الأدمن فقط:
+**الأسهل (من لوحة التحكم):** بعد تشغيل الملف، افتح `admin.html` → تبويب **إعدادات الموقع** → قسم **«إيميلات الأدمن (صلاحية الدخول)»** → اكتب الإيميل اللي بتدخل بيه واضغط **«إضافة إيميل أدمن»**. من لحظتها بس الإيميلات الموجودة في القائمة هتقدر تدخل.
+
+**أو من Supabase:** افتح **Table Editor > admin_allowlist** وأضف إيميل الأدمن فقط:
 ```sql
 insert into public.admin_allowlist (email, note)
 values ('admin@royalsleepmattress.com', 'الأدمن الرئيسي')
