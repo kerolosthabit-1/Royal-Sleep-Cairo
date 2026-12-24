@@ -585,7 +585,8 @@ function openCompare(){
       gallery,
       videoUrl: String(row.video_url || '').trim(),
       type: row.type || 'mattress',
-      stockStatus: row.stock_status || row.stockStatus || 'in_stock'
+      stockStatus: row.stock_status || row.stockStatus || 'in_stock',
+      relatedIds: Array.isArray(row.related_ids) ? row.related_ids.map(String) : (Array.isArray(row.relatedIds) ? row.relatedIds.map(String) : [])
     };
   }
 
@@ -896,7 +897,7 @@ function openCompare(){
     const ids = Array.isArray(p && p.relatedIds) ? p.relatedIds : [];
     const byId = new Map(list.map(x=>[x.id,x]));
     const picked = [];
-    ids.forEach(id=>{ const x=byId.get(id); if(x && x.id !== p.id && String(x.stockStatus||'in_stock')!=='out_of_stock') picked.push(x); });
+    ids.forEach(id=>{ const x=byId.get(id); if(x && x.id !== p.id && String(x.stockStatus||'in_stock')!=='out_of_stock' && !allVariantsOut(x)) picked.push(x); });
     if(picked.length < limit){
       list.forEach(x=>{
         if(picked.length>=limit) return;
@@ -1271,7 +1272,7 @@ function formatPrice(n) {
     let discount = 0;
     const hasMattress = cart.some(item => {
       const p = getProductById(item.id); const cat = (p && p.category) || '';
-      return /mattress|medical|connected|pillowtop/i.test(cat) || String(p&&p.name||'').includes('مرتبة');
+      return /mattress|medical|connected|pillowtop|pocket/i.test(cat) || /مرتب[ةه]/.test(String(p&&p.name||''));
     });
     const accessoryCats = /pillow|protector|topper|accessor/i;
     if (hasMattress) {
@@ -1723,7 +1724,10 @@ function formatPrice(n) {
         checkoutNote.className = 'form-note error';
       } else {
         console.error('Order submit error:', result.error);
-        checkoutNote.textContent = 'حدث خطأ أثناء إرسال الطلب. حاول مرة أخرى.';
+        const msg = String(result.error?.message || '');
+        if (/insufficient_stock/.test(msg)) checkoutNote.textContent = 'الكمية المتاحة من أحد المقاسات نفدت أثناء تأكيد الطلب. حدّث السلة وحاول مرة أخرى.';
+        else if (/product_out_of_stock|product_unavailable/.test(msg)) checkoutNote.textContent = 'أحد المنتجات لم يعد متاحاً. حدّث السلة وحاول مرة أخرى.';
+        else checkoutNote.textContent = 'حدث خطأ أثناء إرسال الطلب. حاول مرة أخرى.';
         checkoutNote.className = 'form-note error';
       }
 
@@ -1859,7 +1863,7 @@ function formatPrice(n) {
       + '<button type="button" class="btn btn-primary product-add" data-add="'+esc(p.id)+'" '+(out?'disabled':'')+'><span>'+(out?'غير متوفر حالياً':'أضف للسلة')+'</span></button>'
       + '<button type="button" class="btn btn-light" id="modalCompareBtn">'+(inCompare(p.id)?'ضمن المقارنة':'أضف للمقارنة')+'</button>'
       + '</div>'
-      + (function(){ const rel=getRelatedProducts(p,3); if(!rel.length) return ''; return '<div class="upsell-box"><h4 class="upsell-title">يتناسب معاه</h4><div class="upsell-list">'+rel.map(function(r){ return '<div class="upsell-item"><div class="upsell-item-main"><img src="'+esc(r.image||'')+'" alt="'+esc(r.name||'')+'" loading="lazy" decoding="async"><div><div class="upsell-item-name">'+esc(r.name||'')+'</div><div class="upsell-item-price">'+(r.hasVariants?'يبدأ من ':'')+formatPrice(r.minPrice)+' '+esc(CONFIG.currency||'ج.م')+'</div></div></div><button type="button" class="btn btn-primary upsell-add" data-upsell-add="'+esc(r.id)+'">إضافة سريعة</button></div>'; }).join('')+'</div><div class="bundle-note">اطلب مرتبة + منتج ملحق واحصل على عرض باقة عبر واتساب.</div></div>'; })()
+      + (function(){ const rel=getRelatedProducts(p,3); if(!rel.length) return ''; return '<div class="upsell-box"><h4 class="upsell-title">يتناسب معاه</h4><div class="upsell-list">'+rel.map(function(r){ return '<div class="upsell-item"><div class="upsell-item-main"><img src="'+esc(r.image||'')+'" alt="'+esc(r.name||'')+'" loading="lazy" decoding="async"><div><div class="upsell-item-name">'+esc(r.name||'')+'</div><div class="upsell-item-price">'+(r.hasVariants?'يبدأ من ':'')+formatPrice(r.minPrice)+' '+esc(CONFIG.currency||'ج.م')+'</div></div></div><button type="button" class="btn btn-primary upsell-add" data-upsell-add="'+esc(r.id)+'">إضافة سريعة</button></div>'; }).join('')+'</div><div class="bundle-note">عند طلب مرتبة مع أي ملحق، يُخصم 10% تلقائياً من الملحقات في السلة.</div></div>'; })()
       + renderReviewsBlock(p);
 
     modal.classList.add('open');
