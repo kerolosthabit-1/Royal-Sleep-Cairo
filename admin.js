@@ -359,11 +359,11 @@
 
     wrap.innerHTML = list.map((item) =>
       '<div class="size-row" data-size-row>' +
-        '<div><span class="field-label">??????</span><input class="field-input" data-size-label placeholder="????: 100 x 195" value="' + esc(item.label || '') + '"></div>' +
-        '<div><span class="field-label">????? (?.?)</span><input class="field-input" data-size-price type="number" min="0" step="0.01" placeholder="0" value="' + (item.price === '' || item.price === undefined ? '' : esc(item.price)) + '"></div>' +
-        '<div><span class="field-label">??? ?????</span><input class="field-input" data-size-old-price type="number" min="0" step="0.01" placeholder="-" value="' + (item.oldPrice === '' || item.oldPrice === undefined ? '' : esc(item.oldPrice)) + '"></div>' +
-        '<div><span class="field-label">?????? (????=?????)</span><input class="field-input" data-size-qty type="number" min="0" step="1" placeholder="?" value="' + (item.qty === '' || item.qty === undefined ? '' : esc(item.qty)) + '"></div>' +
-        '<button type="button" class="size-row-remove" data-remove-size-row>???</button>' +
+        '<div><span class="field-label">المقاس</span><input class="field-input" data-size-label placeholder="مثال: 100 x 195" value="' + esc(item.label || '') + '"></div>' +
+        '<div><span class="field-label">السعر (ج.م)</span><input class="field-input" data-size-price type="number" min="0" step="0.01" placeholder="0" value="' + (item.price === '' || item.price === undefined ? '' : esc(item.price)) + '"></div>' +
+        '<div><span class="field-label">السعر قبل الخصم</span><input class="field-input" data-size-old-price type="number" min="0" step="0.01" placeholder="-" value="' + (item.oldPrice === '' || item.oldPrice === undefined ? '' : esc(item.oldPrice)) + '"></div>' +
+        '<div><span class="field-label">الكمية (فارغ=مفتوح)</span><input class="field-input" data-size-qty type="number" min="0" step="1" placeholder="∞" value="' + (item.qty === '' || item.qty === undefined ? '' : esc(item.qty)) + '"></div>' +
+        '<button type="button" class="size-row-remove" data-remove-size-row>حذف</button>' +
       '</div>'
     ).join('');
 
@@ -570,6 +570,7 @@ function openProductModal(productId = null) {
       sort_order: parseInt($('p_sort_order').value || '100', 10),
       is_active: $('p_is_active').value === 'true',
       stock_status: $('p_stock_status') ? $('p_stock_status').value : 'in_stock',
+      related_ids: ($('p_related_ids')?.value || '').split(',').map(x => x.trim()).filter(Boolean),
       image_url: $('p_image_url').value.trim(),
       gallery: getGalleryItems(),
       video_url: $('p_video_url')?.value.trim() || '',
@@ -597,7 +598,7 @@ function openProductModal(productId = null) {
       let { error } = await savePayload(payload);
       // Backward compatibility if DB migration (gallery/video_url) not run yet
       if (error && /gallery|video_url|stock_status|column|schema cache/i.test(error.message || '')) {
-        const { gallery, video_url, stock_status, ...legacy } = payload;
+        const { gallery, video_url, stock_status, related_ids, ...legacy } = payload;
         ({ error } = await savePayload(legacy));
         if (!error) showToast('تم الحفظ، لكن شغّل ملف supabase-setup.sql لتفعيل الصور المتعددة وحالة المخزون');
       }
@@ -760,14 +761,14 @@ function openProductModal(productId = null) {
     if (!body) return;
     const map = new Map();
     (validOrders || []).forEach(o => (o.items || []).forEach(it => {
-      const key = String(it.name || it.id || '????');
+      const key = String(it.name || it.id || 'منتج');
       const prev = map.get(key) || { name: key, qty: 0, revenue: 0 };
       prev.qty += Number(it.qty) || 0;
       prev.revenue += (Number(it.price) || 0) * (Number(it.qty) || 0);
       map.set(key, prev);
     }));
     const rows = Array.from(map.values()).sort((x,y)=>y.qty-x.qty || y.revenue-x.revenue).slice(0,5);
-    if (!rows.length) { body.innerHTML = '<tr><td colspan="3" class="table-empty">?? ???? ?????? ???.</td></tr>'; return; }
+    if (!rows.length) { body.innerHTML = '<tr><td colspan="3" class="table-empty">لا توجد مبيعات بعد.</td></tr>'; return; }
     body.innerHTML = rows.map(r => '<tr><td>' + esc(r.name) + '</td><td>' + r.qty.toLocaleString('ar-EG') + '</td><td>' + fmtMoney(r.revenue) + '</td></tr>').join('');
   }
 

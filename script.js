@@ -76,7 +76,7 @@
     if(!id) return;
     if(inCompare(id)) compareIds = compareIds.filter(x=>x!==id);
     else {
-      if(compareIds.length >= 3){ showToast('????? ?????? 3 ?????? ??? ????'); return; }
+      if(compareIds.length >= 3){ showToast('يمكنك مقارنة 3 منتجات كحد أقصى'); return; }
       compareIds.push(id);
     }
     saveCompare(); syncCompareUI();
@@ -90,26 +90,26 @@
       const on = inCompare(btn.getAttribute('data-compare-id'));
       btn.classList.toggle('active', on);
       btn.setAttribute('aria-pressed', on ? 'true':'false');
-      btn.textContent = on ? '??? ????????' : '????';
+      btn.textContent = on ? 'ضمن المقارنة' : 'قارن';
     });
   }
   function compareRows(items){
     const row = (label, getter) => '<tr><th>'+esc(label)+'</th>' + items.map(p=>'<td>'+getter(p)+'</td>').join('') + '</tr>';
-    const fmtSizes = (p)=> normalizeSizeVariants(p).map(v=>esc(v.label)+' ? '+formatPrice(v.price)+' '+esc(CONFIG.currency||'?.?')+(v.qty===0?' (??? ????)':(v.qty===1?' (??? ????)':(v.qty>1&&v.qty<=3?' (????? '+v.qty+')':'')))).join('<br>') || '?';
-    const price = (p)=>{ const vs=normalizeSizeVariants(p); return (vs.length? '???? ?? ' : '') + formatPrice(vs.length?productMinPrice(p,vs):(Number(p.price)||0)) + ' ' + esc(CONFIG.currency||'?.?'); };
-    return '<div style="overflow:auto"><table class="compare-table"><thead><tr><th>?????</th>'+items.map(p=>'<th>'+esc(p.name||'')+'</th>').join('')+'</tr></thead><tbody>'
-      + row('??????', p=>'<img class="compare-pimg" src="'+esc(p.image||'')+'" alt="'+esc(p.name||'')+'">')
-      + row('?????', p=>esc(p.categoryLabel||'?'))
-      + row('?????', p=>price(p))
-      + row('????????/???????', p=>fmtSizes(p))
-      + row('??????', p=> (String(p.stockStatus||'in_stock')==='out_of_stock'||allVariantsOut(p)) ? '<span style="color:#b24a3a;font-weight:700">??? ????</span>' : '<span style="color:#5f7a4a;font-weight:700">????</span>')
-      + row('?????', p=>esc(p.tagline||'?'))
-      + row('?????', p=>'<button type="button" class="btn btn-primary" data-open-product="'+esc(p.id)+'">??? ??????</button>')
+    const fmtSizes = (p)=> normalizeSizeVariants(p).map(v=>esc(v.label)+' — '+formatPrice(v.price)+' '+esc(CONFIG.currency||'ج.م')+(v.qty===0?' (غير متاح)':(v.qty===1?' (آخر قطعة)':(v.qty>1&&v.qty<=3?' (متبقي '+v.qty+')':'')))).join('<br>') || '—';
+    const price = (p)=>{ const vs=normalizeSizeVariants(p); return (vs.length? 'يبدأ من ' : '') + formatPrice(vs.length?productMinPrice(p,vs):(Number(p.price)||0)) + ' ' + esc(CONFIG.currency||'ج.م'); };
+    return '<div style="overflow:auto"><table class="compare-table"><thead><tr><th>البند</th>'+items.map(p=>'<th>'+esc(p.name||'')+'</th>').join('')+'</tr></thead><tbody>'
+      + row('الصورة', p=>'<img class="compare-pimg" src="'+esc(p.image||'')+'" alt="'+esc(p.name||'')+'">')
+      + row('الفئة', p=>esc(p.categoryLabel||'—'))
+      + row('السعر', p=>price(p))
+      + row('المقاسات/الأسعار', p=>fmtSizes(p))
+      + row('الحالة', p=> (String(p.stockStatus||'in_stock')==='out_of_stock'||allVariantsOut(p)) ? '<span style="color:#b24a3a;font-weight:700">غير متاح</span>' : '<span style="color:#5f7a4a;font-weight:700">متاح</span>')
+      + row('الوصف', p=>esc(p.tagline||'—'))
+      + row('إجراء', p=>'<button type="button" class="btn btn-primary" data-open-product="'+esc(p.id)+'">عرض المنتج</button>')
       + '</tbody></table></div>';
   }
 function openCompare(){
     const items = compareIds.map(id=> getProductById(id)).filter(Boolean);
-    if(items.length < 2){ showToast('???? ?????? ??? ????? ????????'); return; }
+    if(items.length < 2){ showToast('اختر منتجين على الأقل للمقارنة'); return; }
     const modal=$('compareModal'); const body=$('compareBody');
     if(body) body.innerHTML = compareRows(items);
     if(modal){ modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); document.body.style.overflow='hidden'; }
@@ -875,9 +875,9 @@ function openCompare(){
     if (!v || v.qty === null || v.qty === undefined || v.qty === '') return '';
     const q = Number(v.qty);
     if (!Number.isFinite(q)) return '';
-    if (q <= 0) return ' (??? ????)';
-    if (q === 1) return ' (??? ????)';
-    if (q <= 3) return ' (????? ' + q + ')';
+    if (q <= 0) return '<small class="size-qty-note">(غير متاح)</small>';
+    if (q === 1) return '<small class="size-qty-note">(آخر قطعة)</small>';
+    if (q <= 3) return '<small class="size-qty-note">(متبقي ' + q + ')</small>';
     return '';
   }
   function isVariantOut(v){ return !!(v && v.qty !== null && v.qty !== undefined && v.qty !== '' && Number(v.qty) <= 0); }
@@ -902,7 +902,7 @@ function openCompare(){
         if(picked.length>=limit) return;
         if(!x || x.id===p.id) return;
         if(picked.find(y=>y.id===x.id)) return;
-        if(String(x.stockStatus||'in_stock')==='out_of_stock') return;
+        if(String(x.stockStatus||'in_stock')==='out_of_stock' || allVariantsOut(x)) return;
         if((x.category||'') === (p.category||'')) picked.push(x);
       });
     }
@@ -927,10 +927,11 @@ function formatPrice(n) {
     const displayPrice = hasVariants ? productMinPrice(p, variants) : (Number(p.price) || 0);
     const oldPrice = !hasVariants && p.oldPrice ? Number(p.oldPrice) : null;
     const discountPct = (oldPrice && displayPrice && oldPrice > displayPrice) ? Math.round(((oldPrice - displayPrice) / oldPrice) * 100) : 0;
-    const out = String(p.stockStatus || 'in_stock') === 'out_of_stock';
-    const pricePrefix = hasVariants ? '???? ??' : '?????';
+    const out = String(p.stockStatus || 'in_stock') === 'out_of_stock' || allVariantsOut(p);
+    const pricePrefix = hasVariants ? 'يبدأ من' : 'السعر';
     const sizeButtons = variants.map(function(v){
-      return '<button type="button" class="size-btn" data-size-for="' + esc(p.id) + '" data-size-value="' + esc(v.label) + '" data-size-price="' + esc(String(v.price)) + '" data-size-old-price="' + esc(v.oldPrice != null ? String(v.oldPrice) : '') + '" aria-pressed="false">' + esc(v.label) + '</button>';
+      const vOut = isVariantOut(v);
+      return '<button type="button" class="size-btn' + (vOut ? ' is-unavailable' : '') + '" data-size-for="' + esc(p.id) + '" data-size-value="' + esc(v.label) + '" data-size-price="' + esc(String(v.price)) + '" data-size-old-price="' + esc(v.oldPrice != null ? String(v.oldPrice) : '') + '" aria-pressed="false"' + (vOut ? ' disabled aria-disabled="true"' : '') + '>' + esc(v.label) + sizeQtyLabel(v) + '</button>';
     }).join('');
     const sizeSelect = hasVariants
       ? '<div class="product-size" data-size-group="' + esc(p.id) + '"><div class="size-options" role="radiogroup" aria-label="اختر المقاس">' + sizeButtons + '</div></div>'
@@ -977,11 +978,11 @@ function formatPrice(n) {
       +     '<div class="product-actions">'
       +       sizeSelect
       +       '<button type="button" class="btn btn-primary product-add" data-add="' + esc(p.id) + '"' + (out ? ' disabled aria-disabled="true"' : '') + '>'
-      +         '<span>' + (out ? '??? ????? ??????' : '??? ?????') + '</span>'
+      +         '<span>' + (out ? 'غير متوفر حالياً' : 'أضف للسلة') + '</span>'
       +         '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M6 8V6a6 6 0 1 1 12 0v2"/><path d="M3 8h18l-1 13H4L3 8z"/></svg>'
       +       '</button>'
-      +       '<button type="button" class="btn btn-outline quick-view-btn" data-open-product="' + esc(p.id) + '">??????</button>'
-      +       '<button type="button" class="compare-toggle-btn" data-compare-id="' + esc(p.id) + '" aria-pressed="false">????</button>'
+      +       '<button type="button" class="btn btn-outline quick-view-btn" data-open-product="' + esc(p.id) + '">تفاصيل</button>'
+      +       '<button type="button" class="compare-toggle-btn" data-compare-id="' + esc(p.id) + '" aria-pressed="false">قارن</button>'
       +     '</div>'
       +   '</div>'
       + '</article>';
@@ -1270,13 +1271,13 @@ function formatPrice(n) {
     let discount = 0;
     const hasMattress = cart.some(item => {
       const p = getProductById(item.id); const cat = (p && p.category) || '';
-      return /mattress|medical|connected|pillowtop/i.test(cat) || String(p&&p.name||'').includes('?????');
+      return /mattress|medical|connected|pillowtop/i.test(cat) || String(p&&p.name||'').includes('مرتبة');
     });
     const accessoryCats = /pillow|protector|topper|accessor/i;
     if (hasMattress) {
       cart.forEach(item => {
         const p = getProductById(item.id); const cat = (p && p.category) || '';
-        const n = String(p&&p.name||''); const isAccessory = accessoryCats.test(cat) || n.includes('????') || n.includes('????') || n.includes('????') || n.includes('????') || n.includes('???');
+        const n = String(p&&p.name||''); const isAccessory = accessoryCats.test(cat) || n.includes('مخدة') || n.includes('مخده') || n.includes('واقي') || n.includes('لباد') || n.includes('توب');
         if (isAccessory) discount += (Number(item.price)||0) * (Number(item.qty)||0) * 0.10;
       });
     }
@@ -1294,14 +1295,19 @@ function formatPrice(n) {
   }
 
   function addToCart(product, size, priceOverride) {
+    const variants = normalizeSizeVariants(product);
+    const chosen = variants.find(v => v.label === (size || ''));
+    if (chosen && isVariantOut(chosen)) { showToast('هذا المقاس غير متاح حالياً'); return; }
     const finalPrice = (priceOverride !== undefined && priceOverride !== null && priceOverride !== '')
       ? (Number(priceOverride) || 0)
       : (Number(product.price) || 0);
     const key = product.id + '::' + (size || '') + '::' + finalPrice;
     const existing = cart.find((i) => i.key === key);
     if (existing) {
+      if (chosen && chosen.qty !== null && existing.qty >= chosen.qty) { showToast('الكمية المتاحة من هذا المقاس محدودة'); return; }
       existing.qty += 1;
     } else {
+      if (chosen && chosen.qty !== null && chosen.qty < 1) { showToast('هذا المقاس غير متاح حالياً'); return; }
       cart.push({
         key,
         id: product.id,
@@ -1322,6 +1328,11 @@ function formatPrice(n) {
   function setQty(key, delta) {
     const item = cart.find((i) => i.key === key);
     if (!item) return;
+    if (delta > 0) {
+      const p = getProductById(item.id);
+      const v = p ? normalizeSizeVariants(p).find(x => x.label === (item.size || '')) : null;
+      if (v && v.qty !== null && item.qty >= v.qty) { showToast('الكمية المتاحة من هذا المقاس محدودة'); return; }
+    }
     item.qty += delta;
     if (item.qty <= 0) cart = cart.filter((i) => i.key !== key);
     saveCart();
@@ -1348,7 +1359,7 @@ function formatPrice(n) {
     if(!candidates.length){ el.innerHTML=''; el.style.display='none'; return; }
     const r=candidates[0];
     el.style.display='';
-    el.innerHTML = '<div class="cart-bundle-note"><strong>?????? ?? ????:</strong> '+esc(r.name)+' ? '+(r.hasVariants?'?? ':'')+formatPrice(r.minPrice)+' '+esc(CONFIG.currency||'?.?')+' <button type="button" class="btn btn-light upsell-add" data-upsell-add="'+esc(r.id)+'" style="margin-inline-start:8px;padding:6px 10px">???</button></div>';
+    el.innerHTML = '<div class="cart-bundle-note"><strong>يتناسب مع طلبك:</strong> '+esc(r.name)+' — '+(r.hasVariants?'يبدأ من ':'')+formatPrice(r.minPrice)+' '+esc(CONFIG.currency||'ج.م')+' <button type="button" class="btn btn-light upsell-add" data-upsell-add="'+esc(r.id)+'" style="margin-inline-start:8px;padding:6px 10px">أضف</button></div>';
     el.querySelectorAll('[data-upsell-add]').forEach(btn=>{
       btn.addEventListener('click', function(){ const rp=getProductById(btn.getAttribute('data-upsell-add')); if(!rp) return; const v=normalizeSizeVariants(rp); const pick=v.find(x=>!isVariantOut(x))||v[0]; addToCart(rp, pick?pick.label:'', pick?pick.price:(Number(rp.price)||0)); });
     });
@@ -1835,20 +1846,20 @@ function formatPrice(n) {
     const variants = normalizeSizeVariants(p);
     const hasVariants = variants.length>0;
     const displayPrice = hasVariants ? productMinPrice(p, variants) : (Number(p.price)||0);
-    const out = String(p.stockStatus||'in_stock')==='out_of_stock';
-    const sizeButtons = variants.map(function(v){ return '<button type="button" class="size-btn" data-size-for="'+esc(p.id)+'" data-size-value="'+esc(v.label)+'" data-size-price="'+esc(String(v.price))+'" data-size-old-price="'+esc(v.oldPrice!=null?String(v.oldPrice):'')+'" aria-pressed="false">'+esc(v.label)+'</button>'; }).join('');
+    const out = String(p.stockStatus||'in_stock')==='out_of_stock' || allVariantsOut(p);
+    const sizeButtons = variants.map(function(v){ const vOut=isVariantOut(v); return '<button type="button" class="size-btn'+(vOut?' is-unavailable':'')+'" data-size-for="'+esc(p.id)+'" data-size-value="'+esc(v.label)+'" data-size-price="'+esc(String(v.price))+'" data-size-old-price="'+esc(v.oldPrice!=null?String(v.oldPrice):'')+'" aria-pressed="false"'+(vOut?' disabled aria-disabled="true"':'')+'>'+esc(v.label)+sizeQtyLabel(v)+'</button>'; }).join('');
     const sizeSelect = hasVariants ? '<div class="product-size" data-size-group="'+esc(p.id)+'"><div class="size-options" role="radiogroup" aria-label="اختر المقاس">'+sizeButtons+'</div></div>' : '';
     body.innerHTML = ''
       + '<p class="product-category">'+esc(p.categoryLabel||'')+'</p>'
       + '<h2 class="product-name">'+esc(p.name)+'</h2>'
-      + (out?'??? ????? ??????':'??? ?????')
+      + (out?'<div class="stock-badge out">غير متاح حالياً</div>':'')
       + '<p class="product-tagline" style="white-space:pre-line">'+esc(p.tagline||'')+'</p>'
-      + '<div class="product-meta" style="margin:14px 0"><span class="product-price" id="price-'+esc(p.id)+'-modal"><span class="price-prefix">'+(hasVariants?'???? ??':'?????')+'</span> <strong class="price-amount">'+formatPrice(displayPrice)+'</strong> <span class="price-currency">'+esc(CONFIG.currency||'ج.م')+'</span></span></div>'
+      + '<div class="product-meta" style="margin:14px 0"><span class="product-price" id="price-'+esc(p.id)+'-modal"><span class="price-prefix">'+(hasVariants?'يبدأ من':'السعر')+'</span> <strong class="price-amount">'+formatPrice(displayPrice)+'</strong> <span class="price-currency">'+esc(CONFIG.currency||'ج.م')+'</span></span></div>'
       + '<div class="product-actions">'+sizeSelect
-      + '<button type="button" class="btn btn-primary product-add" data-add="'+esc(p.id)+'" '+(out?'??? ????? ??????':'??? ?????')+'><span>'+(out?'??? ????? ??????':'??? ?????')+'</span></button>'
-      + '<button type="button" class="btn btn-light" id="modalCompareBtn">'+(inCompare(p.id)?'??? ????????':'??? ????????')+'</button>'
+      + '<button type="button" class="btn btn-primary product-add" data-add="'+esc(p.id)+'" '+(out?'disabled':'')+'><span>'+(out?'غير متوفر حالياً':'أضف للسلة')+'</span></button>'
+      + '<button type="button" class="btn btn-light" id="modalCompareBtn">'+(inCompare(p.id)?'ضمن المقارنة':'أضف للمقارنة')+'</button>'
       + '</div>'
-      + (function(){ const rel=getRelatedProducts(p,3); if(!rel.length) return ''; return '<div class="upsell-box"><h4 class="upsell-title">?????? ????</h4><div class="upsell-list">'+rel.map(function(r){ return '<div class="upsell-item"><div class="upsell-item-main"><img src="'+esc(r.image||'')+'" alt="'+esc(r.name||'')+'" loading="lazy" decoding="async"><div><div class="upsell-item-name">'+esc(r.name||'')+'</div><div class="upsell-item-price">'+(r.hasVariants?'?? ':'')+formatPrice(r.minPrice)+' '+esc(CONFIG.currency||'?.?')+'</div></div></div><button type="button" class="btn btn-primary upsell-add" data-upsell-add="'+esc(r.id)+'">????? ?????</button></div>'; }).join('')+'</div><div class="bundle-note">???? ????? + ???? ???? ????? ??? ??? ???? ??? ??????.</div></div>'; })()
+      + (function(){ const rel=getRelatedProducts(p,3); if(!rel.length) return ''; return '<div class="upsell-box"><h4 class="upsell-title">يتناسب معاه</h4><div class="upsell-list">'+rel.map(function(r){ return '<div class="upsell-item"><div class="upsell-item-main"><img src="'+esc(r.image||'')+'" alt="'+esc(r.name||'')+'" loading="lazy" decoding="async"><div><div class="upsell-item-name">'+esc(r.name||'')+'</div><div class="upsell-item-price">'+(r.hasVariants?'يبدأ من ':'')+formatPrice(r.minPrice)+' '+esc(CONFIG.currency||'ج.م')+'</div></div></div><button type="button" class="btn btn-primary upsell-add" data-upsell-add="'+esc(r.id)+'">إضافة سريعة</button></div>'; }).join('')+'</div><div class="bundle-note">اطلب مرتبة + منتج ملحق واحصل على عرض باقة عبر واتساب.</div></div>'; })()
       + renderReviewsBlock(p);
 
     modal.classList.add('open');
@@ -1882,7 +1893,7 @@ function formatPrice(n) {
         const realId = id || (add ? add.getAttribute('data-add') : '');
         if(!realId) return;
         toggleCompare(realId);
-        compareBtn.textContent = inCompare(realId)?'??? ???????':'??? ???????';
+        compareBtn.textContent = inCompare(realId)?'ضمن المقارنة':'أضف للمقارنة';
       });
     }
     root.querySelectorAll('[data-upsell-add]').forEach(function(btn){
@@ -1939,7 +1950,6 @@ function formatPrice(n) {
         const selectedPrice = active ? Number(active.getAttribute('data-size-price')) : null;
         addToCart(product, size, (selectedPrice!=null && !Number.isNaN(selectedPrice)) ? selectedPrice : (Number(product.price)||0));
         closeProductModal();
-      closeCompare();
       });
     });
   }
