@@ -547,6 +547,42 @@ function openCompare(){
     !String(sbCfg.anonKey).includes('PUT-YOUR'));
   const supabase = supabaseReady ? window.supabase.createClient(sbCfg.url, sbCfg.anonKey) : null;
 
+
+  function isDirectVideoUrl(url) {
+    return /\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(String(url || '').trim());
+  }
+  function videoEmbedInfo(url) {
+    const s = String(url || '').trim();
+    let m = s.match(/^(?:https?:)?\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/))([\w-]{6,})/i);
+    if (m) return { provider: 'youtube', id: m[1], embed: 'https://www.youtube.com/embed/' + m[1] + '?rel=0&playsinline=1', thumb: 'https://i.ytimg.com/vi/' + m[1] + '/hqdefault.jpg' };
+    m = s.match(/^(?:https?:)?\/\/(?:www\.|player\.)?vimeo\.com\/(?:video\/)?(\d+)/i);
+    if (m) return { provider: 'vimeo', id: m[1], embed: 'https://player.vimeo.com/video/' + m[1], thumb: '' };
+    return null;
+  }
+  function isSupportedVideoUrl(url) {
+    return isDirectVideoUrl(url) || !!videoEmbedInfo(url);
+  }
+  function videoSlideHtml(url, poster) {
+    const info = videoEmbedInfo(url);
+    if (info) {
+      return '<div class="video-embed-wrap">'
+        + '<iframe class="video-embed" data-embed-src="' + esc(info.embed) + '" title="فيديو المنتج" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>'
+        + '<button type="button" class="video-play has-thumb" data-video-play aria-label="تشغيل الفيديو" style="background-image:linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.38)),url(' + esc(info.thumb) + ')">▶</button>'
+        + '</div>';
+    }
+    return '<video data-src="' + esc(url) + '" controls playsinline preload="none" poster="' + esc(poster || '') + '"></video>'
+      + '<button type="button" class="video-play" data-video-play aria-label="تشغيل الفيديو">▶</button>';
+  }
+  function startSlideVideo(play) {
+    const wrap = play.parentElement;
+    if (!wrap) return;
+    const v = wrap.querySelector('video');
+    if (v) { if (!v.src) v.src = v.getAttribute('data-src') || ''; v.play().catch(function(){}); }
+    const iframe = wrap.querySelector('iframe[data-embed-src]');
+    if (iframe && !iframe.src) iframe.src = iframe.getAttribute('data-embed-src') || '';
+    play.style.display = 'none';
+  }
+
   function normalizeGallery(row) {
     let g = row.gallery;
     if (typeof g === 'string') { try { g = JSON.parse(g); } catch { g = []; } }
@@ -554,17 +590,17 @@ function openCompare(){
     const out = [];
     const push = (item) => {
       if (!item) return;
-      if (typeof item === 'string') { const url = item.trim(); if (url) out.push({ type: /\.(mp4|webm|ogg)(\?|#|$)/i.test(url) ? 'video' : 'image', url }); return; }
+      if (typeof item === 'string') { const url = item.trim(); if (url) out.push({ type: isSupportedVideoUrl(url) ? 'video' : 'image', url }); return; }
       const url = String(item.url || item.src || '').trim();
       if (!url) return;
-      const type = String(item.type || '').toLowerCase() === 'video' || /\.(mp4|webm|ogg)(\?|#|$)/i.test(url) ? 'video' : 'image';
+      const type = (String(item.type || '').toLowerCase() === 'video' && isSupportedVideoUrl(url)) || isSupportedVideoUrl(url) ? 'video' : 'image';
       out.push({ type, url });
     };
     g.forEach(push);
     const main = String(row.image_url || row.image || '').trim();
     if (main && !out.some(x => x.url === main)) out.unshift({ type: 'image', url: main });
     const video = String(row.video_url || '').trim();
-    if (video && !out.some(x => x.url === video)) out.push({ type: /\.(mp4|webm|ogg)(\?|#|$)/i.test(video) ? 'video' : 'video', url: video });
+    if (isSupportedVideoUrl(video) && !out.some(x => x.url === video)) out.push({ type: 'video', url: video });
     return out;
   }
 
@@ -849,7 +885,12 @@ function openCompare(){
     const raw = Array.isArray(p.sizes) ? p.sizes : [];
     const base = Number(p.price) || 0;
     const baseOld = (p.oldPrice !== undefined && p.oldPrice !== null && p.oldPrice !== '') ? Number(p.oldPrice) : null;
-    return raw.map((entry) => {
+    return raw.map((rawEntry) => {
+      let entry = rawEntry;
+      if (typeof entry === 'string') {
+        const t = entry.trim();
+        if (t.startsWith('{')) { try { entry = JSON.parse(t); } catch {} }
+      }
       if (entry && typeof entry === 'object') {
         const label = String(entry.label || entry.size || entry.name || '').trim();
         const price = Number(entry.price ?? entry.value ?? base) || base;
@@ -942,7 +983,7 @@ function formatPrice(n) {
     const slides = gallery.length ? gallery : [{type:'image', url: p.image || ''}];
     const slidesHtml = slides.map(function(m, i){
       const inner = m.type === 'video'
-        ? '<video data-src="' + esc(m.url) + '" controls playsinline preload="none" poster="' + esc((slides.find(function(x){return x.type==='image';})||{}).url || p.image || '') + '"></video><button type="button" class="video-play" data-video-play aria-label="تشغيل الفيديو">▶</button>'
+        ? videoSlideHtml(m.url, (slides.find(function(x){return x.type==='image';})||{}).url || p.image || '')
         : '<img src="' + esc(m.url) + '" alt="' + esc(p.name) + ' - ' + (i+1) + '" loading="' + (i===0 ? 'eager' : 'lazy') + '" decoding="async" data-lightbox-trigger="' + esc(p.id) + '" data-slide-index="' + i + '">';
       return '<div class="media-slide' + (i===0 ? ' is-active' : '') + '" data-slide="' + i + '">' + inner + '</div>';
     }).join('');
@@ -1003,7 +1044,13 @@ function formatPrice(n) {
     });
     slider.setAttribute('data-active', String(next));
     // pause videos in inactive slides
-    slides.forEach((el, i) => { if (i !== next) { const v = el.querySelector('video'); if (v && !v.paused) try { v.pause(); } catch {} } });
+    slides.forEach((el, i) => {
+      if (i !== next) {
+        const v = el.querySelector('video'); if (v && !v.paused) try { v.pause(); } catch {}
+        const f = el.querySelector('iframe.video-embed'); if (f) f.removeAttribute('src');
+        const pb = el.querySelector('[data-video-play]'); if (pb) pb.style.display = '';
+      }
+    });
   }
 
   function bindMediaSliders() {
@@ -1820,7 +1867,9 @@ function formatPrice(n) {
     const item = lightboxItems[lightboxIndex];
     if(!media||!item) return;
     media.innerHTML = item.type==='video'
-      ? '<video src="'+esc(item.url)+'" controls autoplay playsinline></video>'
+      ? (videoEmbedInfo(item.url)
+        ? '<iframe class="video-embed" src="'+esc(videoEmbedInfo(item.url).embed)+'" title="فيديو المنتج" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>'
+        : '<video src="'+esc(item.url)+'" controls autoplay playsinline></video>')
       : '<img src="'+esc(item.url)+'" alt="'+esc(title||'صورة المنتج')+'">';
     if(cap) cap.textContent = (title?title+' - ':'') + (lightboxIndex+1) + ' / ' + lightboxItems.length;
   }
@@ -1839,7 +1888,7 @@ function formatPrice(n) {
     const slides = gallery.length ? gallery : [{type:'image',url:p.image||''}];
     const slidesHtml = slides.map(function(m,i){
       const inner = m.type==='video'
-        ? '<video data-src="'+esc(m.url)+'" controls playsinline preload="none" poster="'+esc((slides.find(function(x){return x.type==='image';})||{}).url||p.image||'')+'"></video><button type="button" class="video-play" data-video-play aria-label="تشغيل الفيديو">▶</button>'
+        ? videoSlideHtml(m.url, (slides.find(function(x){return x.type==='image';})||{}).url||p.image||'')
         : '<img src="'+esc(m.url)+'" alt="'+esc(p.name)+'" loading="'+(i===0?'eager':'lazy')+'" decoding="async" data-lightbox-trigger="'+esc(p.id)+'" data-slide-index="'+i+'">';
       return '<div class="media-slide'+(i===0?' is-active':'')+'" data-slide="'+i+'">'+inner+'</div>';
     }).join('');
@@ -1916,7 +1965,7 @@ function formatPrice(n) {
         const dot=e.target.closest('[data-media-dot]');
         const play=e.target.closest('[data-video-play]');
         const img=e.target.closest('[data-lightbox-trigger]');
-        if(play){ const v=play.parentElement.querySelector('video'); if(v){ if(!v.src) v.src=v.getAttribute('data-src')||''; v.play().catch(function(){}); play.style.display='none'; } return; }
+        if(play){ startSlideVideo(play); return; }
         if(img){
           const cardId = img.getAttribute('data-lightbox-trigger');
           const p = PRODUCTS.find(function(x){return x.id===cardId;});
@@ -1983,11 +2032,7 @@ function formatPrice(n) {
         const openBtn = e.target.closest('[data-open-product]');
         const play = e.target.closest('[data-video-play]');
         const img = e.target.closest('[data-lightbox-trigger]');
-        if(play){
-          const v = play.parentElement.querySelector('video');
-          if(v){ if(!v.src) v.src = v.getAttribute('data-src')||''; v.play().catch(function(){}); play.style.display='none'; }
-          return;
-        }
+        if(play){ startSlideVideo(play); return; }
         if(img && !e.target.closest('[data-media-nav]') && !e.target.closest('[data-media-dot]')){
           const cardId = img.getAttribute('data-lightbox-trigger');
           const p = PRODUCTS.find(function(x){return x.id===cardId;});

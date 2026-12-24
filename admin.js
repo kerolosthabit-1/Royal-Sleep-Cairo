@@ -310,7 +310,12 @@
 
     function normalizeSizeItems(rawSizes) {
     const arr = Array.isArray(rawSizes) ? rawSizes : parseSizes(rawSizes);
-    return arr.map(item => {
+    return arr.map(rawItem => {
+      let item = rawItem;
+      if (typeof item === 'string') {
+        const t = item.trim();
+        if (t.startsWith('{')) { try { item = JSON.parse(t); } catch {} }
+      }
       if (item && typeof item === 'object') {
         return {
           label: String(item.label || item.size || item.name || '').trim(),
@@ -482,13 +487,23 @@ function openProductModal(productId = null) {
     setGalleryItems([]);
   }
 
+  function adminVideoEmbedInfo(url) {
+    const s = String(url || '').trim();
+    const yt = s.match(/^(?:https?:)?\/\/(?:www\.|m\.)?(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/))([\w-]{6,})/i);
+    if (yt) return { thumb: 'https://i.ytimg.com/vi/' + yt[1] + '/hqdefault.jpg' };
+    return null;
+  }
+  function isSupportedVideoUrl(url) {
+    return /\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(String(url || '').trim()) || !!adminVideoEmbedInfo(url);
+  }
+
   function normalizeGalleryInput(items) {
     const out = [];
     (Array.isArray(items) ? items : []).forEach((item) => {
       if (!item) return;
       const url = String(item.url || '').trim();
       if (!url) return;
-      const isVideo = item.type === 'video' || /\.(mp4|webm|ogg)(\?|#|$)/i.test(url);
+      const isVideo = isSupportedVideoUrl(url);
       out.push({ type: isVideo ? 'video' : 'image', url });
     });
     return out;
@@ -518,8 +533,11 @@ function openProductModal(productId = null) {
       return;
     }
     wrap.innerHTML = items.map((m, i) => {
+      const embed = m.type === 'video' ? adminVideoEmbedInfo(m.url) : null;
       const thumb = m.type === 'video'
-        ? `<div class="media-thumb media-thumb-video"><video src="${esc(m.url)}" muted playsinline preload="metadata"></video><span class="media-badge">فيديو</span></div>`
+        ? (embed
+          ? `<div class="media-thumb media-thumb-video"><img class="video-thumb-img" src="${esc(embed.thumb)}" alt="فيديو" loading="lazy"><span class="media-badge">فيديو</span></div>`
+          : `<div class="media-thumb media-thumb-video"><video src="${esc(m.url)}" muted playsinline preload="metadata"></video><span class="media-badge">فيديو</span></div>`)
         : `<div class="media-thumb"><img src="${esc(m.url)}" alt="media ${i+1}" loading="lazy"></div>`;
       return `<div class="media-card" data-media-index="${i}">
         ${thumb}
@@ -1428,12 +1446,18 @@ function csvCell(v) {
     const confirmMediaUrlBtn = $('confirmMediaUrlBtn');
     if (confirmMediaUrlBtn) confirmMediaUrlBtn.addEventListener('click', () => {
       const url = ($('mediaUrlInput')?.value || '').trim();
-      if (!url) return;
+      const status = $('uploadStatus');
+      const setStatus = (msg, isErr) => { if (status) { status.textContent = msg; status.className = isErr ? 'upload-status error' : 'upload-status'; } };
+      if (!/^https?:\/\//i.test(url)) { setStatus('اكتب رابط يبدأ بـ https://', true); return; }
       let type = $('mediaUrlType')?.value || 'auto';
-      if (type === 'auto') type = /\.(mp4|webm|ogg)(\?|#|$)/i.test(url) ? 'video' : 'image';
+      const supportedVideo = isSupportedVideoUrl(url);
+      if (type === 'auto') type = supportedVideo ? 'video' : 'image';
+      if (type === 'video' && !supportedVideo) { setStatus('هذا الرابط مش فيديو مدعوم. استخدم رابط يوتيوب أو ملف mp4/webm مباشر.', true); return; }
+      if (type === 'image' && supportedVideo) type = 'video';
       const arr = getGalleryItems(); arr.push({ type, url }); setGalleryItems(arr);
       $('mediaUrlInput').value = '';
       const row = $('mediaUrlRow'); if (row) row.style.display = 'none';
+      setStatus(type === 'video' ? 'تمت إضافة الفيديو.' : 'تمت إضافة الصورة.', false);
     });
     const fileInput = $('imageFileInput');
     if (fileInput) fileInput.addEventListener('change', async (e) => {

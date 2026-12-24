@@ -809,7 +809,8 @@ select.field-input {
 .media-card{border:1px solid #e7e1d8;border-radius:12px;overflow:hidden;background:#fff}
 .media-thumb{aspect-ratio:4/3;background:#f3efe9;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .media-thumb img,.media-thumb video{width:100%;height:100%;object-fit:cover;display:block}
-.media-thumb-video{position:relative}
+.media-thumb-video{position:relative;background:#111}
+.media-thumb-video .video-thumb-img{width:100%;height:100%;object-fit:cover;display:block}
 .media-badge{position:absolute;bottom:8px;right:8px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;padding:3px 8px;border-radius:999px}
 .media-card-body{padding:8px}
 .media-card-url{font-size:11px;color:#6c655c;margin-bottom:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

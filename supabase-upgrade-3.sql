@@ -71,6 +71,9 @@ begin
     for v_i in 0..jsonb_array_length(v_sizes)-1
     loop
       v_obj := v_sizes->v_i;
+      if jsonb_typeof(v_obj) = 'string' then
+        begin v_obj := (v_obj#>>'{}')::jsonb; exception when others then null; end;
+      end if;
       if jsonb_typeof(v_obj) = 'object' then
         v_label := trim(coalesce(v_obj->>'label',''));
       else
