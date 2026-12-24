@@ -1991,9 +1991,17 @@ function formatPrice(n) {
           openLightbox(items.length?items:[{type:'image',url:img.getAttribute('src')}], Number(img.getAttribute('data-slide-index')||0), p?p.name:'');
           return;
         }
-        if(openBtn){ openProductModal(openBtn.getAttribute('data-open-product')); }
+        if(openBtn){ openProductModal(openBtn.getAttribute('data-open-product')); return; }
+        const cmpBtn = e.target.closest('[data-compare-id]');
+        if(cmpBtn){ toggleCompare(cmpBtn.getAttribute('data-compare-id')); }
       });
     }
+
+    // Compare bar / modal
+    $('compareClearBtn')?.addEventListener('click', clearCompare);
+    $('compareOpenBtn')?.addEventListener('click', openCompare);
+    $('compareClose')?.addEventListener('click', closeCompare);
+    $('compareOverlay')?.addEventListener('click', closeCompare);
 
     // Order tracking modal
     const trackTrigger = $('trackTrigger'); if (trackTrigger) trackTrigger.addEventListener('click', () => openTrack());
@@ -2034,7 +2042,7 @@ function formatPrice(n) {
     updateWishlistCount();
 
     document.addEventListener('keydown', function(e){
-      if(e.key==='Escape'){ closeLightbox(); closeProductModal(); closeTrack(); closeWishlist(); }
+      if(e.key==='Escape'){ closeLightbox(); closeProductModal(); closeCompare(); closeTrack(); closeWishlist(); }
       if($('lightbox') && $('lightbox').classList.contains('open')){
         if(e.key==='ArrowRight') stepLightbox(1);
         if(e.key==='ArrowLeft') stepLightbox(-1);
@@ -2062,8 +2070,10 @@ function formatPrice(n) {
     try { if (typeof loadCachedData === 'function') loadCachedData(); } catch (e) { console.warn('loadCachedData failed', e); }
     try { hydrateConfig(); } catch (e) { console.warn('hydrateConfig failed', e); }
     try { loadCart(); } catch (e) { console.warn('loadCart failed', e); }
+    try { loadCompare(); } catch (e) { console.warn('loadCompare failed', e); }
     try {
       if (!PRODUCTS.length) renderSkeleton(); else renderProducts();
+      syncCompareUI();
       updateCartBadge();
       renderCart();
       initReveal(document);
@@ -2081,6 +2091,7 @@ function formatPrice(n) {
         await Promise.all([loadRemoteSettings(), loadRemoteProducts(), loadApprovedReviews()]);
         hydrateConfig();
         renderProducts();
+        syncCompareUI();
         applyProductSchema();
       } catch (e) {
         console.warn('Supabase live load failed, using local/cached data.', e);
@@ -2090,7 +2101,7 @@ function formatPrice(n) {
         }
       }
     } else {
-      try { renderProducts(); applyProductSchema(); } catch (e) { console.error('Render failed', e); }
+      try { renderProducts(); syncCompareUI(); applyProductSchema(); } catch (e) { console.error('Render failed', e); }
     }
     try {
       const params = new URLSearchParams(window.location.search);
