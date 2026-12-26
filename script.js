@@ -562,16 +562,21 @@ function openCompare(){
   function isSupportedVideoUrl(url) {
     return isDirectVideoUrl(url) || !!videoEmbedInfo(url);
   }
-  function videoSlideHtml(url, poster) {
+  function videoSlideHtml(url, poster, pid, idx) {
+    const expand = (pid != null)
+      ? '<button type="button" class="video-expand" data-lightbox-trigger="' + esc(pid) + '" data-slide-index="' + idx + '" aria-label="تكبير الفيديو" title="تكبير الفيديو">⤢</button>'
+      : '';
     const info = videoEmbedInfo(url);
     if (info) {
       return '<div class="video-embed-wrap">'
         + '<iframe class="video-embed" data-embed-src="' + esc(info.embed) + '" title="فيديو المنتج" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>'
         + '<button type="button" class="video-play has-thumb" data-video-play aria-label="تشغيل الفيديو" style="background-image:linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.38)),url(' + esc(info.thumb) + ')">▶</button>'
-        + '</div>';
+        + expand + '</div>';
     }
-    return '<video data-src="' + esc(url) + '" controls playsinline preload="none" poster="' + esc(poster || '') + '"></video>'
-      + '<button type="button" class="video-play" data-video-play aria-label="تشغيل الفيديو">▶</button>';
+    return '<div class="video-direct-wrap">'
+      + '<video data-src="' + esc(url) + '" controls playsinline preload="none" poster="' + esc(poster || '') + '"></video>'
+      + '<button type="button" class="video-play" data-video-play aria-label="تشغيل الفيديو">▶</button>'
+      + expand + '</div>';
   }
   function startSlideVideo(play) {
     const wrap = play.parentElement;
@@ -981,11 +986,12 @@ function formatPrice(n) {
 
     const gallery = (Array.isArray(p.gallery) && p.gallery.length ? p.gallery : (p.image ? [{type:'image', url:p.image}] : [])).filter(function(x){ return x && x.url; });
     const slides = gallery.length ? gallery : [{type:'image', url: p.image || ''}];
+    const hasVideo = slides.some(function(m){ return m.type === 'video'; });
     const slidesHtml = slides.map(function(m, i){
       const inner = m.type === 'video'
-        ? videoSlideHtml(m.url, (slides.find(function(x){return x.type==='image';})||{}).url || p.image || '')
+        ? videoSlideHtml(m.url, (slides.find(function(x){return x.type==='image';})||{}).url || p.image || '', p.id, i)
         : '<img src="' + esc(m.url) + '" alt="' + esc(p.name) + ' - ' + (i+1) + '" loading="' + (i===0 ? 'eager' : 'lazy') + '" decoding="async" data-lightbox-trigger="' + esc(p.id) + '" data-slide-index="' + i + '">';
-      return '<div class="media-slide' + (i===0 ? ' is-active' : '') + '" data-slide="' + i + '">' + inner + '</div>';
+      return '<div class="media-slide' + (m.type === 'video' ? ' is-video-slide' : '') + (i===0 ? ' is-active' : '') + '" data-slide="' + i + '">' + inner + '</div>';
     }).join('');
     const dotsHtml = slides.length > 1 ? '<div class="media-dots">' + slides.map(function(m,i){ return '<button type="button" class="media-dot' + (i===0?' is-active':'') + '" data-media-dot="' + i + '" data-media-for="' + esc(p.id) + '" aria-label="' + (m.type==='video'?'فيديو':'صورة') + ' ' + (i+1) + '"></button>'; }).join('') + '</div>' : '';
     const navHtml = slides.length > 1 ? '<button type="button" class="media-nav prev" data-media-nav="-1" data-media-for="' + esc(p.id) + '" aria-label="السابق">&#10094;</button><button type="button" class="media-nav next" data-media-nav="1" data-media-for="' + esc(p.id) + '" aria-label="التالي">&#10095;</button>' : '';
@@ -995,8 +1001,8 @@ function formatPrice(n) {
     const taglineHtml = !tag ? '<p class="product-tagline"></p>' : ('<div class="product-tagline-wrap' + (longTag ? ' is-collapsed' : '') + '"><p class="product-tagline">' + esc(tag) + '</p>' + (longTag ? '<button type="button" class="tagline-toggle" data-tagline-toggle aria-expanded="false">عرض المزيد</button>' : '') + '</div>');
 
     return ''
-      + '<article class="product-card reveal ' + (out ? 'is-out' : '') + '" data-category="' + esc(p.category || 'all') + '" data-id="' + esc(p.id) + '">'
-      +   '<div class="product-media product-media-slider" data-media-slider data-active="0">'
+      + '<article class="product-card reveal' + (hasVideo ? ' has-video' : '') + (out ? ' is-out' : '') + '" data-category="' + esc(p.category || 'all') + '" data-id="' + esc(p.id) + '">'
+      +   '<div class="product-media product-media-slider' + (slides[0] && slides[0].type === 'video' ? ' video-active' : '') + '" data-media-slider data-active="0">'
       +     badge
       +     '<button type="button" class="fav-btn' + (wishlist.indexOf(p.id) >= 0 ? ' is-fav' : '') + '" data-fav-id="' + esc(p.id) + '" aria-label="إضافة أو إزالة من المفضلة" aria-pressed="' + (wishlist.indexOf(p.id) >= 0 ? 'true' : 'false') + '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg></button>'
       +     '<div class="media-slides">' + (slidesHtml || '<div class="media-slide is-active"><img src="' + esc(p.image) + '" alt="' + esc(p.name) + '"></div>') + '</div>'
@@ -1043,6 +1049,10 @@ function formatPrice(n) {
       d.setAttribute('aria-selected', on ? 'true' : 'false');
     });
     slider.setAttribute('data-active', String(next));
+    const isVideoSlide = !!slides[next].querySelector('.video-embed-wrap, .video-direct-wrap, video');
+    slider.classList.toggle('video-active', isVideoSlide);
+    const modalMedia = slider.closest('.product-modal-media');
+    if (modalMedia) modalMedia.classList.toggle('video-active', isVideoSlide);
     // pause videos in inactive slides
     slides.forEach((el, i) => {
       if (i !== next) {
@@ -1886,15 +1896,19 @@ function formatPrice(n) {
     if(!modal||!media||!body) return;
     const gallery = (Array.isArray(p.gallery) && p.gallery.length ? p.gallery : (p.image ? [{type:'image',url:p.image}] : [])).filter(function(x){return x&&x.url;});
     const slides = gallery.length ? gallery : [{type:'image',url:p.image||''}];
+    const isVideoFirst = slides[0] && slides[0].type === 'video';
     const slidesHtml = slides.map(function(m,i){
       const inner = m.type==='video'
-        ? videoSlideHtml(m.url, (slides.find(function(x){return x.type==='image';})||{}).url||p.image||'')
+        ? videoSlideHtml(m.url, (slides.find(function(x){return x.type==='image';})||{}).url||p.image||'', p.id, i)
         : '<img src="'+esc(m.url)+'" alt="'+esc(p.name)+'" loading="'+(i===0?'eager':'lazy')+'" decoding="async" data-lightbox-trigger="'+esc(p.id)+'" data-slide-index="'+i+'">';
-      return '<div class="media-slide'+(i===0?' is-active':'')+'" data-slide="'+i+'">'+inner+'</div>';
+      return '<div class="media-slide'+(m.type==='video'?' is-video-slide':'')+(i===0?' is-active':'')+'" data-slide="'+i+'">'+inner+'</div>';
     }).join('');
     const dotsHtml = slides.length>1 ? '<div class="media-dots">'+slides.map(function(m,i){return '<button type="button" class="media-dot'+(i===0?' is-active':'')+'" data-media-dot="'+i+'" aria-label="'+(i+1)+'"></button>';}).join('')+'</div>' : '';
     const navHtml = slides.length>1 ? '<button type="button" class="media-nav prev" data-media-nav="-1" aria-label="السابق">&#10094;</button><button type="button" class="media-nav next" data-media-nav="1" aria-label="التالي">&#10095;</button>' : '';
-    media.innerHTML = '<div class="product-media product-media-slider" data-media-slider data-active="0"><div class="media-slides">'+slidesHtml+'</div>'+navHtml+dotsHtml+'</div>';
+    media.classList.toggle('video-active', !!isVideoFirst);
+    const modalGrid = modal.querySelector('.product-modal-grid');
+    if (modalGrid) modalGrid.classList.toggle('has-video', slides.some(function(m){return m.type==='video';}));
+    media.innerHTML = '<div class="product-media product-media-slider'+(isVideoFirst?' video-active':'')+'" data-media-slider data-active="0"><div class="media-slides">'+slidesHtml+'</div>'+navHtml+dotsHtml+'</div>';
 
     const variants = normalizeSizeVariants(p);
     const hasVariants = variants.length>0;
